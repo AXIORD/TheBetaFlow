@@ -276,7 +276,11 @@ alter table public.barber_accounts enable row level security;
 
 drop policy if exists "barbers_public_read" on public.barbers;
 create policy "barbers_public_read" on public.barbers
-  for select to anon, authenticated using (true);
+  for select to anon using (active = true);
+
+drop policy if exists "barbers_authenticated_read" on public.barbers;
+create policy "barbers_authenticated_read" on public.barbers
+  for select to authenticated using (active = true or public.is_admin() or id = public.current_barber_id());
 
 drop policy if exists "services_public_read" on public.services;
 create policy "services_public_read" on public.services
@@ -370,7 +374,10 @@ create policy "barber_accounts_admin_delete" on public.barber_accounts
 revoke all on table public.bookings from anon, authenticated;
 grant select, update on table public.bookings to authenticated;
 revoke all on table public.barbers, public.services, public.service_categories from anon, authenticated;
-grant select on table public.barbers, public.services, public.service_categories to anon, authenticated;
+grant select (id, name, role, specialty, photo, rating, experience, schedule, tag, sort_order, active, created_at)
+  on table public.barbers to anon;
+grant select on table public.barbers to authenticated;
+grant select on table public.services, public.service_categories to anon, authenticated;
 grant insert, update on table public.barbers, public.services to authenticated;
 grant insert, update, delete on table public.service_categories to authenticated;
 revoke all on table public.admins from anon, authenticated;
@@ -464,6 +471,9 @@ begin
     if v_min < v_min_start then
       continue;
     end if;
+    if v_min + v_duration >= 24 * 60 then
+      continue;
+    end if;
     if exists (
       select 1 from public.bookings b
       where b.barber_id = p_barber_id
@@ -503,6 +513,7 @@ grant execute on function public.get_availability(text, date, text) to anon, aut
 drop function if exists public.create_booking(text, text, date, text, text, text);
 drop function if exists public.create_booking(text, text, date, text, text, text, text);
 drop function if exists public.create_booking(text, text, date, text, text, text, text, boolean);
+drop function if exists public.create_booking(text, text, date, text, text, text, text, boolean, text, boolean);
 
 create or replace function public.create_booking(
   p_barber_id text,
@@ -512,7 +523,9 @@ create or replace function public.create_booking(
   p_phone text,
   p_dni text,
   p_customer_name text default null,
-  p_use_reward boolean default false
+  p_use_reward boolean default false,
+  p_referral_code text default null,
+  p_use_referral_reward boolean default false
 )
 returns jsonb
 language plpgsql
@@ -534,14 +547,21 @@ declare
   v_phone text := regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g');
   v_dni text := regexp_replace(coalesce(p_dni, ''), '[^0-9]', '', 'g');
   v_customer_name text := nullif(left(trim(coalesce(p_customer_name, '')), 120), '');
+  v_cached_name text;
   v_code text;
   v_id uuid;
   v_alphabet text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   v_attempt integer;
   v_char integer;
   v_use_reward boolean := coalesce(p_use_reward, false);
+  v_use_referral_reward boolean := coalesce(p_use_referral_reward, false);
+  v_ref_code text := upper(trim(coalesce(p_referral_code, '')));
+  v_referrer_dni text;
+  v_applied_ref_code text;
   v_attended integer;
   v_redeemed integer;
+  v_ref_qualified integer;
+  v_ref_redeemed integer;
   v_price numeric;
   v_registered_phone text;
 begin
@@ -562,6 +582,20 @@ begin
   if v_dni !~ '^[0-9]{8}$' then
     raise exception 'DNI_INVALIDO';
   end if;
+  if v_use_reward and v_use_referral_reward then
+    raise exception 'SOLO_UNA_RECOMPENSA';
+  end if;
+
+  -- Serializa operaciones simultáneas por DNI (citas activas, contacto y fidelidad).
+  perform pg_advisory_xact_lock(hashtextextended('betaflow:dni:' || v_dni, 0));
+
+  -- Prefiere el nombre verificado en dni_cache cuando exista.
+  select dc.full_name into v_cached_name
+  from public.dni_cache dc
+  where dc.dni = v_dni;
+  if nullif(trim(coalesce(v_cached_name, '')), '') is not null then
+    v_customer_name := left(trim(v_cached_name), 120);
+  end if;
 
   select cc.phone into v_registered_phone
   from public.client_contacts cc
@@ -577,8 +611,20 @@ begin
     perform pg_advisory_xact_lock(hashtextextended('loyalty:' || v_dni, 0));
     select count(*) into v_attended from public.bookings where customer_dni = v_dni and status = 'attended';
     select count(*) into v_redeemed from public.loyalty_redemptions where customer_dni = v_dni;
-    if (v_attended / 10) <= v_redeemed then
+    if (v_attended / 9) <= v_redeemed then
       raise exception 'SIN_RECOMPENSA';
+    end if;
+  end if;
+
+  if v_use_referral_reward then
+    if v_service.category <> 'barba' then
+      raise exception 'RECOMPENSA_REFERIDO_NO_APLICA';
+    end if;
+    perform pg_advisory_xact_lock(hashtextextended('referral:' || v_dni, 0));
+    select count(*) into v_ref_qualified from public.referrals where referrer_dni = v_dni and status = 'qualified';
+    select count(*) into v_ref_redeemed from public.referral_redemptions where customer_dni = v_dni;
+    if (v_ref_qualified / 3) <= v_ref_redeemed then
+      raise exception 'SIN_RECOMPENSA_REFERIDO';
     end if;
   end if;
 
@@ -613,6 +659,9 @@ begin
   v_close := (v_schedule ->> 'close')::time;
   v_start_min := extract(hour from v_start)::int * 60 + extract(minute from v_start)::int;
   v_end_min := v_start_min + v_service.duration_min;
+  if v_end_min >= 24 * 60 then
+    raise exception 'FUERA_DE_HORARIO';
+  end if;
   v_end := v_start + (v_service.duration_min * interval '1 minute');
 
   if (v_start_min % 30) <> 0 then
@@ -671,14 +720,32 @@ begin
     raise exception 'NO_SE_PUDO_GENERAR_CODIGO';
   end if;
 
-  v_price := case when v_use_reward then 0 else v_service.price end;
+  -- Valida código de referido (best-effort: si es inválido o ya usado, no bloquea la reserva).
+  if v_ref_code ~ '^TBF-[A-Z0-9]{6}$' then
+    select rc.dni into v_referrer_dni
+    from public.referral_codes rc
+    where rc.code = v_ref_code
+    limit 1;
+    if v_referrer_dni is not null
+       and v_referrer_dni <> v_dni
+       and not exists (
+         select 1 from public.referrals r
+         where r.referred_dni = v_dni and r.status in ('pending', 'qualified')
+       ) then
+      v_applied_ref_code := v_ref_code;
+    end if;
+  end if;
+
+  v_price := case when v_use_reward or v_use_referral_reward then 0 else v_service.price end;
 
   insert into public.bookings (
     code, barber_id, service_id, service_name, duration_min, price,
-    booking_date, start_time, end_time, customer_phone, customer_dni, customer_name, is_reward
+    booking_date, start_time, end_time, customer_phone, customer_dni, customer_name,
+    is_reward, is_referral_reward, referral_code_used
   ) values (
     v_code, p_barber_id, p_service_id, v_service.name, v_service.duration_min, v_price,
-    p_date, v_start, v_end, v_phone, v_dni, v_customer_name, v_use_reward
+    p_date, v_start, v_end, v_phone, v_dni, v_customer_name,
+    v_use_reward, v_use_referral_reward, v_applied_ref_code
   ) returning id into v_id;
 
   if v_registered_phone is null then
@@ -694,6 +761,27 @@ begin
     values (v_dni, v_id, v_code);
   end if;
 
+  if v_use_referral_reward then
+    insert into public.referral_redemptions (customer_dni, booking_id, booking_code)
+    values (v_dni, v_id, v_code);
+  end if;
+
+  if v_applied_ref_code is not null and v_referrer_dni is not null then
+    insert into public.referrals (referrer_dni, referred_dni, referral_code, booking_id, status)
+    values (v_referrer_dni, v_dni, v_applied_ref_code, v_id, 'pending')
+    on conflict (referred_dni) do update
+      set referrer_dni = excluded.referrer_dni,
+          referral_code = excluded.referral_code,
+          booking_id = excluded.booking_id,
+          status = 'pending',
+          qualified_at = null,
+          created_at = now()
+      where public.referrals.status = 'cancelled';
+  end if;
+
+  -- Asegura que el cliente tenga su propio código de referido tras reservar.
+  perform public.get_or_create_referral_code(v_dni);
+
   return jsonb_build_object(
     'id', v_id,
     'code', v_code,
@@ -703,6 +791,8 @@ begin
     'duration_min', v_service.duration_min,
     'price', v_price,
     'is_reward', v_use_reward,
+    'is_referral_reward', v_use_referral_reward,
+    'referral_code_used', v_applied_ref_code,
     'date', p_date,
     'start_time', p_start_time,
     'end_time', lpad((v_end_min / 60)::text, 2, '0') || ':' || lpad((v_end_min % 60)::text, 2, '0'),
@@ -717,11 +807,46 @@ exception
 end;
 $$;
 
-revoke all on function public.create_booking(text, text, date, text, text, text, text, boolean) from public, anon, authenticated;
-grant execute on function public.create_booking(text, text, date, text, text, text, text, boolean) to anon, authenticated;
+revoke all on function public.create_booking(text, text, date, text, text, text, text, boolean, text, boolean) from public, anon, authenticated;
+grant execute on function public.create_booking(text, text, date, text, text, text, text, boolean, text, boolean) to anon, authenticated;
 
 -- ---------- Consulta de citas del cliente (portal "Mis citas") ----------
-create or replace function public.get_client_bookings(p_query text)
+-- ---------- Verificación cliente: DNI + últimos 4 dígitos del celular ----------
+create or replace function public.client_matches_last4(p_dni text, p_last4 text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_dni text := regexp_replace(coalesce(p_dni, ''), '[^0-9]', '', 'g');
+  v_last4 text := regexp_replace(coalesce(p_last4, ''), '[^0-9]', '', 'g');
+  v_contact_phone text;
+begin
+  if v_dni !~ '^[0-9]{8}$' or v_last4 !~ '^[0-9]{4}$' then
+    return false;
+  end if;
+  select cc.phone into v_contact_phone
+  from public.client_contacts cc
+  where cc.dni = v_dni
+  limit 1;
+  if v_contact_phone is not null then
+    return right(v_contact_phone, 4) = v_last4;
+  end if;
+  return exists (
+    select 1 from public.bookings b
+    where b.customer_dni = v_dni
+      and right(b.customer_phone, 4) = v_last4
+  );
+end;
+$$;
+
+revoke all on function public.client_matches_last4(text, text) from public, anon, authenticated;
+
+-- ---------- Consultar citas del cliente (DNI + últimos 4 dígitos o código BF-XXXXXX) ----------
+drop function if exists public.get_client_bookings(text);
+create or replace function public.get_client_bookings(p_query text, p_last4 text default null)
 returns table (
   code text,
   barber_id text,
@@ -742,8 +867,12 @@ set search_path = public
 as $$
 declare
   v_query text := upper(trim(coalesce(p_query, '')));
+  v_last4 text := regexp_replace(coalesce(p_last4, ''), '[^0-9]', '', 'g');
 begin
   if v_query ~ '^[0-9]{8}$' then
+    if v_last4 !~ '^[0-9]{4}$' or not public.client_matches_last4(v_query, v_last4) then
+      raise exception 'VERIFICACION_INVALIDA';
+    end if;
     return query
       select b.code, b.barber_id, coalesce(bar.name, 'Barbero') as barber_name,
              b.service_name, b.duration_min, b.price, b.booking_date,
@@ -765,11 +894,12 @@ begin
 end;
 $$;
 
-revoke all on function public.get_client_bookings(text) from public;
-grant execute on function public.get_client_bookings(text) to anon, authenticated;
+revoke all on function public.get_client_bookings(text, text) from public;
+grant execute on function public.get_client_bookings(text, text) to anon, authenticated;
 
 -- ---------- Cancelar cita desde el portal del cliente ----------
-create or replace function public.cancel_client_booking(p_query text, p_code text)
+drop function if exists public.cancel_client_booking(text, text);
+create or replace function public.cancel_client_booking(p_query text, p_code text, p_last4 text default null)
 returns jsonb
 language plpgsql
 volatile
@@ -779,6 +909,7 @@ as $$
 declare
   v_query text := upper(trim(coalesce(p_query, '')));
   v_code text := upper(trim(coalesce(p_code, '')));
+  v_last4 text := regexp_replace(coalesce(p_last4, ''), '[^0-9]', '', 'g');
   v_booking public.bookings%rowtype;
   v_now timestamp := (now() at time zone 'America/Lima');
 begin
@@ -787,6 +918,9 @@ begin
   end if;
   if v_code !~ '^BF-[A-Z0-9]{6}$' then
     raise exception 'CODIGO_INVALIDO';
+  end if;
+  if v_query ~ '^[0-9]{8}$' and (v_last4 !~ '^[0-9]{4}$' or not public.client_matches_last4(v_query, v_last4)) then
+    raise exception 'VERIFICACION_INVALIDA';
   end if;
 
   select * into v_booking
@@ -816,8 +950,8 @@ begin
 end;
 $$;
 
-revoke all on function public.cancel_client_booking(text, text) from public;
-grant execute on function public.cancel_client_booking(text, text) to anon, authenticated;
+revoke all on function public.cancel_client_booking(text, text, text) from public;
+grant execute on function public.cancel_client_booking(text, text, text) to anon, authenticated;
 
 
 -- ---------- Marcar cita como atendida (panel admin / barbero) ----------
@@ -1013,7 +1147,7 @@ $$;
 revoke all on function public.resolve_login_email(text) from public;
 grant execute on function public.resolve_login_email(text) to anon, authenticated;
 
--- ---------- Fidelidad por DNI (10 citas atendidas = 1 corte gratis) ----------
+-- ---------- Fidelidad por DNI (9 citas atendidas = el 10º corte es gratis) ----------
 create table if not exists public.loyalty_redemptions (
   id uuid primary key default gen_random_uuid(),
   customer_dni text not null check (customer_dni ~ '^[0-9]{8}$'),
@@ -1027,38 +1161,193 @@ alter table public.bookings add column if not exists is_reward boolean not null 
 
 alter table public.loyalty_redemptions enable row level security;
 revoke all on table public.loyalty_redemptions from anon, authenticated;
-grant select on table public.loyalty_redemptions to authenticated;
 
-create or replace function public.get_loyalty_summary(p_dni text)
-returns jsonb
+-- ---------- Tokens QR únicos por tarjeta de cliente ----------
+create table if not exists public.card_tokens (
+  dni text primary key check (dni ~ '^[0-9]{8}$'),
+  token text not null unique check (token ~ '^TBFQ-[A-Z0-9]{12}$'),
+  created_at timestamptz not null default now()
+);
+alter table public.card_tokens enable row level security;
+revoke all on table public.card_tokens from anon, authenticated;
+
+create or replace function public.get_or_create_card_token(p_dni text)
+returns text
 language plpgsql
-stable
+volatile
 security definer
 set search_path = public
 as $$
 declare
   v_dni text := regexp_replace(coalesce(p_dni, ''), '[^0-9]', '', 'g');
+  v_token text;
+  v_alphabet text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  v_attempt integer;
+  v_char integer;
+begin
+  if v_dni !~ '^[0-9]{8}$' then
+    return '';
+  end if;
+  select ct.token into v_token from public.card_tokens ct where ct.dni = v_dni;
+  if v_token is not null then
+    return v_token;
+  end if;
+  for v_attempt in 1..40 loop
+    v_token := 'TBFQ-';
+    for v_char in 1..12 loop
+      v_token := v_token || substr(v_alphabet, 1 + floor(random() * length(v_alphabet))::int, 1);
+    end loop;
+    begin
+      insert into public.card_tokens (dni, token) values (v_dni, v_token);
+      return v_token;
+    exception
+      when unique_violation then
+        select ct.token into v_token from public.card_tokens ct where ct.dni = v_dni;
+        if v_token is not null then
+          return v_token;
+        end if;
+    end;
+  end loop;
+  raise exception 'NO_SE_PUDO_GENERAR_TOKEN_QR';
+end;
+$$;
+revoke all on function public.get_or_create_card_token(text) from public, anon;
+grant execute on function public.get_or_create_card_token(text) to authenticated;
+
+drop function if exists public.get_loyalty_summary(text);
+create or replace function public.get_loyalty_summary(p_dni text, p_last4 text default null)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  v_dni text := regexp_replace(coalesce(p_dni, ''), '[^0-9]', '', 'g');
+  v_last4 text := regexp_replace(coalesce(p_last4, ''), '[^0-9]', '', 'g');
   v_attended integer := 0;
   v_redeemed integer := 0;
   v_available integer := 0;
+  v_qr_token text := '';
+  v_is_staff boolean := auth.uid() is not null and (public.is_admin() or public.current_barber_id() is not null);
 begin
   if v_dni !~ '^[0-9]{8}$' then
-    return jsonb_build_object('dni', '', 'attended_count', 0, 'progress', 0, 'remaining', 10, 'available_rewards', 0);
+    return jsonb_build_object('dni', '', 'attended_count', 0, 'progress', 0, 'remaining', 9, 'available_rewards', 0, 'qr_token', '');
+  end if;
+  if not v_is_staff and not public.client_matches_last4(v_dni, v_last4) then
+    return jsonb_build_object('dni', '', 'attended_count', 0, 'progress', 0, 'remaining', 9, 'available_rewards', 0, 'qr_token', '', 'locked', true);
   end if;
   select count(*) into v_attended from public.bookings where customer_dni = v_dni and status = 'attended';
   select count(*) into v_redeemed from public.loyalty_redemptions where customer_dni = v_dni;
-  v_available := greatest((v_attended / 10) - v_redeemed, 0);
+  v_available := greatest((v_attended / 9) - v_redeemed, 0);
+  v_qr_token := public.get_or_create_card_token(v_dni);
   return jsonb_build_object(
     'dni', v_dni,
     'attended_count', v_attended,
-    'progress', v_attended % 10,
-    'remaining', case when v_available > 0 then 0 else 10 - (v_attended % 10) end,
-    'available_rewards', v_available
+    'progress', v_attended % 9,
+    'remaining', case when v_available > 0 then 0 else 9 - (v_attended % 9) end,
+    'available_rewards', v_available,
+    'qr_token', coalesce(v_qr_token, '')
   );
 end;
 $$;
-revoke all on function public.get_loyalty_summary(text) from public;
-grant execute on function public.get_loyalty_summary(text) to anon, authenticated;
+revoke all on function public.get_loyalty_summary(text, text) from public;
+grant execute on function public.get_loyalty_summary(text, text) to anon, authenticated;
+
+-- ---------- Validar corte escaneando QR de la tarjeta (barbero / admin) ----------
+create or replace function public.scan_card_mark_attended(p_token text)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  v_raw text := upper(trim(coalesce(p_token, '')));
+  v_barber_id text := public.current_barber_id();
+  v_dni text;
+  v_booking public.bookings%rowtype;
+  v_attended_at timestamptz;
+  v_loyalty jsonb;
+  v_referral jsonb;
+begin
+  if auth.uid() is null then
+    raise exception 'SIN_SESION';
+  end if;
+  if v_barber_id is null then
+    raise exception 'SOLO_BARBERO';
+  end if;
+
+  -- Soporta token QR (TBFQ-XXXXXXXXXXXX), código de cita (BF-XXXXXX) o QR de tarjeta TBF-QR:<dni>.
+  if v_raw ~ '^TBFQ-[A-Z0-9]{12}$' then
+    select ct.dni into v_dni from public.card_tokens ct where ct.token = v_raw limit 1;
+    if v_dni is null then
+      raise exception 'QR_NO_VALIDO';
+    end if;
+  elsif v_raw ~ '^TBF-QR:[0-9]{8}$' then
+    v_dni := substr(v_raw, 8, 8);
+  elsif v_raw ~ '^BF-[A-Z0-9]{6}$' then
+    select * into v_booking
+    from public.bookings b
+    where b.code = v_raw
+      and b.barber_id = v_barber_id
+    for update;
+    if not found then
+      raise exception 'SIN_CITA_CONFIRMADA';
+    end if;
+  else
+    raise exception 'QR_NO_VALIDO';
+  end if;
+
+  if v_booking.id is null then
+    select * into v_booking
+    from public.bookings b
+    where b.customer_dni = v_dni
+      and b.status = 'confirmed'
+      and b.barber_id = v_barber_id
+    order by
+      (b.booking_date = (now() at time zone 'America/Lima')::date) desc,
+      abs(b.booking_date - (now() at time zone 'America/Lima')::date) asc,
+      b.start_time asc
+    limit 1
+    for update;
+    if not found then
+      raise exception 'SIN_CITA_CONFIRMADA';
+    end if;
+  end if;
+
+  if v_booking.status = 'attended' then
+    raise exception 'CITA_YA_ATENDIDA';
+  end if;
+  if v_booking.status <> 'confirmed' then
+    raise exception 'CITA_NO_ACTIVA';
+  end if;
+
+  update public.bookings
+  set status = 'attended', updated_at = now()
+  where id = v_booking.id
+  returning attended_at into v_attended_at;
+
+  select public.get_loyalty_summary(v_booking.customer_dni) into v_loyalty;
+  select public.get_referral_summary(v_booking.customer_dni) into v_referral;
+
+  return jsonb_build_object(
+    'id', v_booking.id,
+    'code', v_booking.code,
+    'barber_id', v_booking.barber_id,
+    'service_name', v_booking.service_name,
+    'price', v_booking.price,
+    'customer_dni', v_booking.customer_dni,
+    'customer_name', coalesce(v_booking.customer_name, ''),
+    'status', 'attended',
+    'attended_at', v_attended_at,
+    'loyalty', v_loyalty,
+    'referral', v_referral
+  );
+end;
+$$;
+revoke all on function public.scan_card_mark_attended(text) from public, anon, authenticated;
+grant execute on function public.scan_card_mark_attended(text) to authenticated;
 
 create or replace function public.get_loyalty_overview()
 returns table(customer_dni text, attended_count integer, available_rewards integer, progress integer)
@@ -1091,8 +1380,8 @@ begin
   )
   select c.dni,
          coalesce(a.cnt, 0),
-         greatest((coalesce(a.cnt, 0) / 10) - coalesce(r.cnt, 0), 0),
-         coalesce(a.cnt, 0) % 10
+         greatest((coalesce(a.cnt, 0) / 9) - coalesce(r.cnt, 0), 0),
+         coalesce(a.cnt, 0) % 9
   from clients c
   left join attended a on a.dni = c.dni
   left join redeemed r on r.dni = c.dni;
@@ -1123,7 +1412,7 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('loyalty:' || v_booking.customer_dni, 0));
   select count(*) into v_attended from public.bookings where customer_dni = v_booking.customer_dni and status = 'attended';
   select count(*) into v_redeemed from public.loyalty_redemptions where customer_dni = v_booking.customer_dni;
-  if (v_attended / 10) <= v_redeemed then raise exception 'SIN_RECOMPENSA'; end if;
+  if (v_attended / 9) <= v_redeemed then raise exception 'SIN_RECOMPENSA'; end if;
   update public.bookings set price = 0, is_reward = true, updated_at = now() where id = v_booking.id;
   insert into public.loyalty_redemptions (customer_dni, booking_id, booking_code) values (v_booking.customer_dni, v_booking.id, v_booking.code);
   select public.get_loyalty_summary(v_booking.customer_dni) into v_summary;
@@ -1161,12 +1450,65 @@ as $$
   select cc.phone
   from public.client_contacts cc
   where cc.dni = regexp_replace(coalesce(p_dni, ''), '[^0-9]', '', 'g')
+    and (auth.uid() is not null and (public.is_admin() or public.current_barber_id() is not null))
   limit 1;
 $$;
-revoke all on function public.get_client_phone(text) from public;
-grant execute on function public.get_client_phone(text) to anon, authenticated;
+revoke all on function public.get_client_phone(text) from public, anon;
+grant execute on function public.get_client_phone(text) to authenticated;
 
--- ---------- Devolver corte gratis si se cancela una cita con recompensa ----------
+create or replace function public.get_client_phone_verified(p_dni text, p_last4 text)
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select cc.phone
+  from public.client_contacts cc
+  where cc.dni = regexp_replace(coalesce(p_dni, ''), '[^0-9]', '', 'g')
+    and public.client_matches_last4(p_dni, p_last4)
+  limit 1;
+$$;
+revoke all on function public.get_client_phone_verified(text, text) from public;
+grant execute on function public.get_client_phone_verified(text, text) to anon, authenticated;
+
+-- ---------- Actualizar celular registrado de un cliente (solo admin) ----------
+create or replace function public.admin_update_client_phone(p_dni text, p_phone text)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  v_dni text := regexp_replace(coalesce(p_dni, ''), '[^0-9]', '', 'g');
+  v_phone text := regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g');
+begin
+  if auth.uid() is null then raise exception 'SIN_SESION'; end if;
+  if not public.is_admin() then raise exception 'SIN_PERMISO'; end if;
+  if v_dni !~ '^[0-9]{8}$' then raise exception 'DNI_INVALIDO'; end if;
+  if v_phone !~ '^9[0-9]{8}$' then raise exception 'TELEFONO_INVALIDO'; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('betaflow:dni:' || v_dni, 0));
+
+  insert into public.client_contacts (dni, phone, updated_at)
+  values (v_dni, v_phone, now())
+  on conflict (dni) do update
+    set phone = excluded.phone,
+        updated_at = now();
+
+  update public.bookings
+  set customer_phone = v_phone,
+      updated_at = now()
+  where customer_dni = v_dni;
+
+  return jsonb_build_object('dni', v_dni, 'phone', v_phone);
+end;
+$$;
+revoke all on function public.admin_update_client_phone(text, text) from public, anon, authenticated;
+grant execute on function public.admin_update_client_phone(text, text) to authenticated;
+
+-- ---------- Devolver recompensas si se cancela una cita con corte o afeitada gratis ----------
 create or replace function public.refund_loyalty_on_cancel()
 returns trigger
 language plpgsql
@@ -1176,10 +1518,16 @@ as $$
 declare
   v_price numeric;
 begin
-  if old.status = 'confirmed' and new.status = 'cancelled' and old.is_reward then
-    delete from public.loyalty_redemptions where booking_id = new.id;
+  if old.status = 'confirmed' and new.status = 'cancelled' and (old.is_reward or old.is_referral_reward) then
+    if old.is_reward then
+      delete from public.loyalty_redemptions where booking_id = new.id;
+      new.is_reward := false;
+    end if;
+    if old.is_referral_reward then
+      delete from public.referral_redemptions where booking_id = new.id;
+      new.is_referral_reward := false;
+    end if;
     select s.price into v_price from public.services s where s.barber_id = new.barber_id and s.id = new.service_id;
-    new.is_reward := false;
     new.price := coalesce(v_price, new.price);
   end if;
   return new;
@@ -1189,3 +1537,299 @@ drop trigger if exists bookings_refund_loyalty_cancel on public.bookings;
 create trigger bookings_refund_loyalty_cancel
 before update of status on public.bookings
 for each row execute function public.refund_loyalty_on_cancel();
+
+-- ---------- Programa de referidos (3 amigos atendidos = 1 afeitada/barba gratis) ----------
+alter table public.bookings add column if not exists is_referral_reward boolean not null default false;
+alter table public.bookings add column if not exists referral_code_used text;
+alter table public.bookings drop constraint if exists bookings_single_reward_check;
+alter table public.bookings add constraint bookings_single_reward_check
+  check (not (is_reward and is_referral_reward));
+
+create table if not exists public.referral_codes (
+  dni text primary key check (dni ~ '^[0-9]{8}$'),
+  code text not null unique check (code ~ '^TBF-[A-Z0-9]{6}$'),
+  created_at timestamptz not null default now()
+);
+alter table public.referral_codes enable row level security;
+revoke all on table public.referral_codes from anon, authenticated;
+
+create table if not exists public.referrals (
+  id uuid primary key default gen_random_uuid(),
+  referrer_dni text not null check (referrer_dni ~ '^[0-9]{8}$'),
+  referred_dni text not null unique check (referred_dni ~ '^[0-9]{8}$'),
+  referral_code text not null check (referral_code ~ '^TBF-[A-Z0-9]{6}$'),
+  booking_id uuid references public.bookings(id) on delete set null,
+  status text not null default 'pending' check (status in ('pending', 'qualified', 'cancelled')),
+  qualified_at timestamptz,
+  created_at timestamptz not null default now(),
+  constraint referrals_no_self check (referrer_dni <> referred_dni)
+);
+create index if not exists referrals_referrer_idx on public.referrals (referrer_dni, status);
+create index if not exists referrals_booking_idx on public.referrals (booking_id);
+alter table public.referrals enable row level security;
+revoke all on table public.referrals from anon, authenticated;
+
+create table if not exists public.referral_redemptions (
+  id uuid primary key default gen_random_uuid(),
+  customer_dni text not null check (customer_dni ~ '^[0-9]{8}$'),
+  booking_id uuid references public.bookings(id) on delete set null,
+  booking_code text,
+  redeemed_at timestamptz not null default now()
+);
+create index if not exists referral_redemptions_dni_idx on public.referral_redemptions (customer_dni);
+alter table public.referral_redemptions enable row level security;
+revoke all on table public.referral_redemptions from anon, authenticated;
+
+create or replace function public.get_or_create_referral_code(p_dni text)
+returns text
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  v_dni text := regexp_replace(coalesce(p_dni, ''), '[^0-9]', '', 'g');
+  v_code text;
+  v_alphabet text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  v_attempt integer;
+  v_char integer;
+begin
+  if v_dni !~ '^[0-9]{8}$' then
+    return '';
+  end if;
+  select rc.code into v_code from public.referral_codes rc where rc.dni = v_dni;
+  if v_code is not null then
+    return v_code;
+  end if;
+  for v_attempt in 1..40 loop
+    v_code := 'TBF-';
+    for v_char in 1..6 loop
+      v_code := v_code || substr(v_alphabet, 1 + floor(random() * length(v_alphabet))::int, 1);
+    end loop;
+    begin
+      insert into public.referral_codes (dni, code) values (v_dni, v_code);
+      return v_code;
+    exception
+      when unique_violation then
+        select rc.code into v_code from public.referral_codes rc where rc.dni = v_dni;
+        if v_code is not null then
+          return v_code;
+        end if;
+    end;
+  end loop;
+  raise exception 'NO_SE_PUDO_GENERAR_CODIGO_REFERIDO';
+end;
+$$;
+revoke all on function public.get_or_create_referral_code(text) from public;
+revoke all on function public.get_or_create_referral_code(text) from public, anon;
+grant execute on function public.get_or_create_referral_code(text) to authenticated;
+
+drop function if exists public.get_referral_summary(text);
+create or replace function public.get_referral_summary(p_dni text, p_last4 text default null)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  v_dni text := regexp_replace(coalesce(p_dni, ''), '[^0-9]', '', 'g');
+  v_last4 text := regexp_replace(coalesce(p_last4, ''), '[^0-9]', '', 'g');
+  v_code text := '';
+  v_has_bookings boolean := false;
+  v_qualified integer := 0;
+  v_pending integer := 0;
+  v_redeemed integer := 0;
+  v_available integer := 0;
+  v_is_staff boolean := auth.uid() is not null and (public.is_admin() or public.current_barber_id() is not null);
+begin
+  if v_dni !~ '^[0-9]{8}$' then
+    return jsonb_build_object(
+      'dni', '', 'code', '', 'qualified_count', 0, 'pending_count', 0,
+      'progress', 0, 'remaining', 3, 'redeemed_count', 0, 'available_rewards', 0
+    );
+  end if;
+  if not v_is_staff and not public.client_matches_last4(v_dni, v_last4) then
+    return jsonb_build_object(
+      'dni', '', 'code', '', 'qualified_count', 0, 'pending_count', 0,
+      'progress', 0, 'remaining', 3, 'redeemed_count', 0, 'available_rewards', 0, 'locked', true
+    );
+  end if;
+  select rc.code into v_code from public.referral_codes rc where rc.dni = v_dni;
+  if v_code is null then
+    select exists (select 1 from public.bookings b where b.customer_dni = v_dni) into v_has_bookings;
+    if v_has_bookings then
+      v_code := public.get_or_create_referral_code(v_dni);
+    else
+      v_code := '';
+    end if;
+  end if;
+  select count(*) into v_qualified from public.referrals where referrer_dni = v_dni and status = 'qualified';
+  select count(*) into v_pending from public.referrals where referrer_dni = v_dni and status = 'pending';
+  select count(*) into v_redeemed from public.referral_redemptions where customer_dni = v_dni;
+  v_available := greatest((v_qualified / 3) - v_redeemed, 0);
+  return jsonb_build_object(
+    'dni', v_dni,
+    'code', coalesce(v_code, ''),
+    'qualified_count', v_qualified,
+    'pending_count', v_pending,
+    'progress', v_qualified % 3,
+    'remaining', case when v_available > 0 then 0 else 3 - (v_qualified % 3) end,
+    'redeemed_count', v_redeemed,
+    'available_rewards', v_available
+  );
+end;
+$$;
+revoke all on function public.get_referral_summary(text, text) from public;
+grant execute on function public.get_referral_summary(text, text) to anon, authenticated;
+
+create or replace function public.sync_referral_on_booking_status()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if old.status = 'confirmed' and new.status = 'attended' then
+    update public.referrals
+    set status = 'qualified',
+        qualified_at = coalesce(qualified_at, now())
+    where booking_id = new.id
+      and status = 'pending';
+  elsif old.status = 'confirmed' and new.status = 'cancelled' then
+    update public.referrals
+    set status = 'cancelled'
+    where booking_id = new.id
+      and status = 'pending';
+  elsif old.status = 'cancelled' and new.status = 'confirmed' then
+    update public.referrals
+    set status = 'pending'
+    where booking_id = new.id
+      and status = 'cancelled';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists bookings_sync_referral_status on public.bookings;
+create trigger bookings_sync_referral_status
+after update of status on public.bookings
+for each row execute function public.sync_referral_on_booking_status();
+
+create or replace function public.get_referral_overview()
+returns table(customer_dni text, qualified_count integer, pending_count integer, available_rewards integer, progress integer)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare v_barber text;
+begin
+  if auth.uid() is null then raise exception 'SIN_SESION'; end if;
+  if not public.is_admin() then
+    v_barber := public.current_barber_id();
+    if v_barber is null then raise exception 'SIN_PERMISO'; end if;
+  end if;
+  return query
+  with clients as (
+    select distinct b.customer_dni as dni
+    from public.bookings b
+    where v_barber is null or b.barber_id = v_barber
+  ), qual as (
+    select r.referrer_dni as dni, count(*)::int as cnt
+    from public.referrals r
+    where r.status = 'qualified'
+    group by r.referrer_dni
+  ), pend as (
+    select r.referrer_dni as dni, count(*)::int as cnt
+    from public.referrals r
+    where r.status = 'pending'
+    group by r.referrer_dni
+  ), red as (
+    select rr.customer_dni as dni, count(*)::int as cnt
+    from public.referral_redemptions rr
+    group by rr.customer_dni
+  )
+  select c.dni,
+         coalesce(q.cnt, 0),
+         coalesce(p.cnt, 0),
+         greatest((coalesce(q.cnt, 0) / 3) - coalesce(rd.cnt, 0), 0),
+         coalesce(q.cnt, 0) % 3
+  from clients c
+  left join qual q on q.dni = c.dni
+  left join pend p on p.dni = c.dni
+  left join red rd on rd.dni = c.dni;
+end;
+$$;
+revoke all on function public.get_referral_overview() from public, anon, authenticated;
+grant execute on function public.get_referral_overview() to authenticated;
+
+create or replace function public.redeem_referral_reward(p_booking_id uuid)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  v_booking public.bookings%rowtype;
+  v_category text;
+  v_qualified integer;
+  v_redeemed integer;
+  v_summary jsonb;
+begin
+  if auth.uid() is null then raise exception 'SIN_SESION'; end if;
+  if not public.is_admin() then raise exception 'SIN_PERMISO'; end if;
+  select * into v_booking from public.bookings b where b.id = p_booking_id for update;
+  if not found then raise exception 'CITA_NO_ENCONTRADA'; end if;
+  if v_booking.status <> 'confirmed' then raise exception 'CITA_NO_ACTIVA'; end if;
+  if v_booking.is_reward or v_booking.is_referral_reward then raise exception 'RECOMPENSA_YA_APLICADA'; end if;
+  select s.category into v_category from public.services s where s.barber_id = v_booking.barber_id and s.id = v_booking.service_id;
+  if v_category <> 'barba' then raise exception 'RECOMPENSA_REFERIDO_NO_APLICA'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('referral:' || v_booking.customer_dni, 0));
+  select count(*) into v_qualified from public.referrals where referrer_dni = v_booking.customer_dni and status = 'qualified';
+  select count(*) into v_redeemed from public.referral_redemptions where customer_dni = v_booking.customer_dni;
+  if (v_qualified / 3) <= v_redeemed then raise exception 'SIN_RECOMPENSA_REFERIDO'; end if;
+  update public.bookings set price = 0, is_referral_reward = true, updated_at = now() where id = v_booking.id;
+  insert into public.referral_redemptions (customer_dni, booking_id, booking_code) values (v_booking.customer_dni, v_booking.id, v_booking.code);
+  select public.get_referral_summary(v_booking.customer_dni) into v_summary;
+  return jsonb_build_object(
+    'booking_id', v_booking.id, 'code', v_booking.code, 'status', v_booking.status,
+    'price', 0, 'is_referral_reward', true, 'referral', v_summary
+  );
+end;
+$$;
+revoke all on function public.redeem_referral_reward(uuid) from public, anon, authenticated;
+grant execute on function public.redeem_referral_reward(uuid) to authenticated;
+
+-- También impide aplicar corte gratis si la cita ya tiene afeitada gratis de referidos.
+create or replace function public.redeem_loyalty_reward(p_booking_id uuid)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  v_booking public.bookings%rowtype;
+  v_attended integer;
+  v_redeemed integer;
+  v_summary jsonb;
+begin
+  if auth.uid() is null then raise exception 'SIN_SESION'; end if;
+  if not public.is_admin() then raise exception 'SIN_PERMISO'; end if;
+  select * into v_booking from public.bookings b where b.id = p_booking_id for update;
+  if not found then raise exception 'CITA_NO_ENCONTRADA'; end if;
+  if v_booking.status <> 'confirmed' then raise exception 'CITA_NO_ACTIVA'; end if;
+  if v_booking.is_reward or v_booking.is_referral_reward then raise exception 'RECOMPENSA_YA_APLICADA'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('loyalty:' || v_booking.customer_dni, 0));
+  select count(*) into v_attended from public.bookings where customer_dni = v_booking.customer_dni and status = 'attended';
+  select count(*) into v_redeemed from public.loyalty_redemptions where customer_dni = v_booking.customer_dni;
+  if (v_attended / 9) <= v_redeemed then raise exception 'SIN_RECOMPENSA'; end if;
+  update public.bookings set price = 0, is_reward = true, updated_at = now() where id = v_booking.id;
+  insert into public.loyalty_redemptions (customer_dni, booking_id, booking_code) values (v_booking.customer_dni, v_booking.id, v_booking.code);
+  select public.get_loyalty_summary(v_booking.customer_dni) into v_summary;
+  return jsonb_build_object('booking_id', v_booking.id, 'code', v_booking.code, 'status', v_booking.status, 'price', 0, 'is_reward', true, 'loyalty', v_summary);
+end;
+$$;
+revoke all on function public.redeem_loyalty_reward(uuid) from public, anon, authenticated;
+grant execute on function public.redeem_loyalty_reward(uuid) to authenticated;

@@ -28,18 +28,23 @@
 
 :root {
   --split: 49.36%;
-  --grain: #2c2c2c;
-  --black: #0b0b0b;
-  --white: #fbfbfd;
+  --grain: #000000;
+  --black: #000000;
+  --surface-1: #0c0c0e;
+  --surface-2: #141416;
+  --surface-3: #1c1c1f;
+  --line-subtle: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --white: #f5f5f7;
   --ink: #141416;
   --grey: #e9e9ea;
   --soft: #6a6a70;
-  --muted: #9a9aa0;
+  --muted: #8e8e93;
   --text: #2b2b2e;
   --danger: #a3001b;
-  --display: 'Saira', 'Arial Narrow', Impact, sans-serif;
+  --display: 'Montserrat', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --body: 'Montserrat', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mono: 'Orbitron', 'Montserrat', system-ui, sans-serif;
+  --mono: 'Montserrat', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
   --container: 1280px;
@@ -55,6 +60,7 @@ html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
   color-scheme: dark;
+  overflow-x: clip;
 }
 
 html.is-modal-open,
@@ -195,12 +201,12 @@ ul {
 
 .display {
   font-family: var(--display);
-  font-style: italic;
+  font-style: normal;
   font-weight: 800;
-  font-stretch: 78%;
-  line-height: 0.94;
-  letter-spacing: -0.005em;
-  text-transform: uppercase;
+  font-stretch: 100%;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  text-transform: none;
 }
 
 .site {
@@ -2800,7 +2806,7 @@ dialog.booking::backdrop {
     overflow-x: clip;
     overflow-y: auto;
     overscroll-behavior: contain;
-    background: url('../img/grain.png') 0 0 / 256px 256px, var(--grain);
+    background: #000000;
   }
 
   .booking__left {
@@ -3924,7 +3930,7 @@ dialog.booking.is-success .booking__title {
 .success__actions .btn--solid .icon {
   width: 18px;
   height: 18px;
-  color: #fff;
+  color: currentColor;
 }
 
 .success__hint {
@@ -4381,7 +4387,7 @@ dialog.promo::backdrop {
   padding: clamp(26px, 3.4vw, 40px);
   padding-top: clamp(42px, 4.4vw, 54px);
   overflow-y: auto;
-  background: url('../img/grain.png') 0 0 / 256px 256px, #0b0b0b;
+  background: #0c0c0e;
 }
 
 .promo__kicker {
@@ -4621,4 +4627,4430 @@ dialog.promo::backdrop {
   .client-pill--refresh.is-refreshing .icon {
     animation-duration: 1.8s;
   }
+}
+
+/* =========================================================
+   Tarjeta visual de sellos (10 cortes + corte gratis) y referidos (3 amigos = afeitada gratis)
+   ========================================================= */
+.referral-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 9px 12px;
+  border: 1px solid rgba(31, 122, 76, 0.35);
+  border-radius: 10px;
+  background: rgba(31, 122, 76, 0.1);
+  color: #145c36;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.referral-banner__close {
+  border: 0;
+  background: transparent;
+  color: #145c36;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.stamp-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stamp-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.stamp-card__grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.stamp-card__grid--friends {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.stamp {
+  aspect-ratio: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 1px dashed rgba(255, 255, 255, 0.24);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  color: rgba(255, 255, 255, 0.42);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.stamp .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.stamp.is-filled {
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.85);
+  background: #fff;
+  color: var(--black);
+}
+
+.stamp.is-pending {
+  border-style: dashed;
+  border-color: rgba(255, 214, 120, 0.65);
+  background: rgba(255, 214, 120, 0.1);
+  color: rgba(255, 224, 150, 0.92);
+}
+
+.stamp.is-gift {
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 7.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  text-align: center;
+  line-height: 1.15;
+  padding: 2px;
+}
+
+.stamp.is-gift.is-unlocked {
+  border-color: rgba(143, 227, 176, 0.9);
+  background: rgba(31, 170, 89, 0.32);
+  color: #e9fff1;
+  box-shadow: 0 0 0 1px rgba(143, 227, 176, 0.3);
+}
+
+.client-referrals {
+  margin-top: 12px;
+}
+
+.ref-share {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ref-share__code {
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.3);
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.ref-share__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.client-pill--wa {
+  border-color: rgba(143, 227, 176, 0.48);
+  background: rgba(31, 170, 89, 0.16);
+  color: #d7f9e5;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.client-pill--wa:hover {
+  background: rgba(31, 170, 89, 0.28);
+  color: #fff;
+}
+
+/* Mini tira de sellos en Paso 3 (reserva) */
+.dni-loyalty__stamps {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.mini-stamp {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px dashed rgba(11, 11, 11, 0.28);
+  background: rgba(255, 255, 255, 0.4);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8px;
+  font-weight: 700;
+  color: transparent;
+}
+
+.mini-stamp.is-filled {
+  border-style: solid;
+  border-color: #0b0b0b;
+  background: #0b0b0b;
+  color: #fff;
+}
+
+.mini-stamp.is-pending {
+  border-color: #9f6a00;
+  background: rgba(217, 155, 0, 0.18);
+  color: #7c5200;
+}
+
+.mini-stamp.is-gift {
+  width: auto;
+  padding: 0 5px;
+  font-family: var(--mono);
+  font-size: 7.5px;
+  letter-spacing: 0.04em;
+  border-style: solid;
+  border-color: rgba(11, 11, 11, 0.35);
+  color: #33333a;
+}
+
+.mini-stamp.is-gift.is-unlocked {
+  border-color: #1f7a4c;
+  background: #1f7a4c;
+  color: #fff;
+}
+
+/* Caja de referido en Cita exitosa */
+.success__referral {
+  margin-top: 14px;
+  padding: 12px 13px;
+  border: 1px solid rgba(11, 11, 11, 0.16);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.success__referral-kicker {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #145c36;
+}
+
+.success__referral p {
+  font-size: 11.5px;
+  color: #2c2c32;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.success__referral-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.success__referral-row code {
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: #0b0b0b;
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.copy-btn--wa {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  border-color: rgba(31, 122, 76, 0.45);
+  color: #145c36;
+}
+
+.copy-btn--wa:hover {
+  background: rgba(31, 122, 76, 0.14);
+}
+
+@media (max-width: 560px) {
+  .stamp-card__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .stamp-card__grid--friends {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .ref-share__actions {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+
+/* =========================================================
+   Sección principal · Tu tarjeta Beta (DNI virtual 3D)
+   ========================================================= */
+.member-section {
+  position: relative;
+  padding: clamp(92px, 12vw, 118px) clamp(16px, 4vw, 32px) clamp(36px, 5vw, 56px);
+  background:
+    radial-gradient(75% 65% at 50% 35%, rgba(255, 255, 255, 0.08) 0%, transparent 68%),
+    linear-gradient(180deg, #141416 0%, #09090b 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.member-section__wrap {
+  max-width: 500px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.member-section__head {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.member-section__head .rule-line {
+  background: rgba(255, 255, 255, 0.4);
+}
+
+.member-section__title {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(2rem, 5.6vw, 3.2rem);
+  line-height: 0.96;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.member-section__sub {
+  margin: 0;
+  max-width: 440px;
+  color: rgba(255, 255, 255, 0.66);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.member-section__sub strong {
+  color: #fff;
+}
+
+.member-section__stage {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.member-card-mount {
+  width: 100%;
+  max-width: 460px;
+}
+
+.home-unlock {
+  width: 100%;
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.home-unlock__wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.home-unlock__wrap:focus-within {
+  border-color: rgba(255, 255, 255, 0.62);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.home-unlock__wrap .icon {
+  width: 16px;
+  height: 16px;
+  color: rgba(255, 255, 255, 0.58);
+  flex-shrink: 0;
+}
+
+.home-unlock__wrap input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  outline: none;
+}
+
+.home-unlock__wrap input::placeholder {
+  color: rgba(255, 255, 255, 0.42);
+  letter-spacing: 0.02em;
+}
+
+.home-unlock__btn {
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #0b0b0b;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.18s ease, opacity 0.18s ease;
+}
+
+.home-unlock__btn:hover {
+  background: #dedee3;
+}
+
+.home-unlock__btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.home-unlock__error {
+  margin: 0;
+  text-align: center;
+  color: #ff9c9c;
+  font-size: 11.5px;
+}
+
+.member-section__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* =========================================================
+   Tarjeta DNI virtual 3D (ISO ID-1 · Cortes 9/9 -> 10º Gratis <-> 3 Amigos -> Barba Gratis)
+   ========================================================= */
+.vcard-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vcard-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.vcard-switch {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.vcard-switch__btn {
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.6);
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.vcard-switch__btn.is-active {
+  background: #fff;
+  color: #0b0b0b;
+  font-weight: 700;
+}
+
+.vcard-hint {
+  color: rgba(255, 255, 255, 0.48);
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.vcard-scene {
+  position: relative;
+  perspective: 1300px;
+  width: 100%;
+  touch-action: manipulation;
+}
+
+.vcard {
+  --flip: 0deg;
+  --rx: 0deg;
+  --ry: 0deg;
+  --mx: 30%;
+  --my: 24%;
+  position: relative;
+  display: grid;
+  width: 100%;
+  transform-style: preserve-3d;
+  transform: rotateY(calc(var(--flip) + var(--ry))) rotateX(var(--rx));
+  transition: transform 0.78s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  cursor: pointer;
+}
+
+.vcard.is-tilting {
+  transition: transform 0.09s linear;
+}
+
+.vcard.is-flipped {
+  --flip: 180deg;
+}
+
+.vcard-scene.is-locked .vcard {
+  filter: blur(2.2px) grayscale(0.65) brightness(0.62);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Diseño auténtico de tarjeta DNI / Black Card horizontal */
+.vcard__face {
+  grid-area: 1 / 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  aspect-ratio: 1.586 / 1;
+  min-height: 218px;
+  padding: 15px 17px 14px;
+  border-radius: 15px;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 24px 48px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.vcard__face--front {
+  transform: translateZ(1px);
+  background:
+    repeating-linear-gradient(
+      115deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 1px,
+      transparent 1px,
+      transparent 11px
+    ),
+    radial-gradient(120% 85% at 12% 0%, rgba(255, 255, 255, 0.16) 0%, transparent 48%),
+    linear-gradient(135deg, #212126 0%, #0d0d10 52%, #19191f 100%);
+}
+
+.vcard__face--back {
+  transform: rotateY(180deg) translateZ(1px);
+  background:
+    repeating-linear-gradient(
+      -65deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 1px,
+      transparent 1px,
+      transparent 11px
+    ),
+    radial-gradient(120% 85% at 88% 0%, rgba(255, 255, 255, 0.15) 0%, transparent 48%),
+    linear-gradient(145deg, #26262e 0%, #101014 56%, #1d1d24 100%);
+}
+
+.vcard__face.is-reward {
+  border-color: rgba(143, 227, 176, 0.72);
+  box-shadow:
+    0 24px 48px rgba(0, 0, 0, 0.62),
+    0 0 30px rgba(31, 170, 89, 0.25),
+    inset 0 1px 0 rgba(206, 252, 224, 0.42);
+}
+
+.vcard__glare {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.05) 28%, transparent 62%);
+  mix-blend-mode: screen;
+  opacity: 0.7;
+}
+
+/* Cabecera estilo documento oficial */
+.dni-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.dni-head__brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.dni-head__logo {
+  width: 26px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.dni-head__titles {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.dni-head__titles small {
+  color: rgba(255, 255, 255, 0.55);
+  font-family: var(--mono);
+  font-size: 6.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.dni-head__titles strong {
+  color: #fff;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.dni-head__right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.dni-head__code {
+  padding: 2px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 4px;
+  color: rgba(255, 255, 255, 0.88);
+  font-family: var(--mono);
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+/* Cuerpo estilo DNI: foto/chip a la izquierda + campos tipográficos a la derecha */
+.dni-body {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 13px;
+  align-items: center;
+  flex: 1;
+  padding: 6px 0;
+}
+
+.dni-photo-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.dni-avatar {
+  width: 66px;
+  height: 78px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.03) 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: rgba(255, 255, 255, 0.82);
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  position: relative;
+  overflow: hidden;
+}
+
+.dni-avatar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, transparent 45%);
+  pointer-events: none;
+}
+
+.dni-avatar small {
+  font-size: 6px;
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.5);
+  text-transform: uppercase;
+}
+
+.dni-chip {
+  width: 34px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background:
+    linear-gradient(90deg, transparent 48%, rgba(255, 255, 255, 0.26) 48%, rgba(255, 255, 255, 0.26) 52%, transparent 52%),
+    linear-gradient(0deg, transparent 46%, rgba(255, 255, 255, 0.24) 46%, rgba(255, 255, 255, 0.24) 52%, transparent 52%),
+    linear-gradient(135deg, #d0d0d6 0%, #7d7d87 55%, #b8b8c0 100%);
+  opacity: 0.9;
+}
+
+.dni-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.dni-field {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.dni-field--full {
+  grid-column: 1 / -1;
+}
+
+.dni-field small {
+  color: rgba(255, 255, 255, 0.45);
+  font-family: var(--mono);
+  font-size: 6.8px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.dni-field strong {
+  color: #fff;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dni-field--mono strong {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.09em;
+}
+
+.dni-field--accent strong {
+  color: #a9f0c5;
+}
+
+/* Barra horizontal elegante de 9 cortes -> 10º GRATIS (sin aspecto de bingo) */
+.dni-track-box {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.dni-track-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 7.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.dni-track-head strong {
+  color: #fff;
+}
+
+.dni-track {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dni-tick {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  transition: background 0.25s ease, border-color 0.25s ease;
+}
+
+.dni-tick.is-filled {
+  background: #fff;
+  border-color: #fff;
+}
+
+.dni-tick.is-pending {
+  background: rgba(255, 214, 120, 0.35);
+  border-color: rgba(255, 214, 120, 0.72);
+}
+
+.dni-tick--free {
+  flex: 0 0 auto;
+  height: auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.88);
+  font-family: var(--mono);
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dni-tick--free.is-unlocked {
+  border-color: #8fe3b0;
+  background: #1faa59;
+  color: #062111;
+}
+
+.dni-foot-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-top: 2px;
+}
+
+.dni-mrz {
+  color: rgba(255, 255, 255, 0.34);
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vcard__flip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.vcard__flip-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.65);
+}
+
+.vcard__flip-btn .icon {
+  width: 11px;
+  height: 11px;
+}
+
+/* Reverso DNI · banda magnética + 3 amigos en línea */
+.dni-magstripe {
+  margin: -15px -17px 0;
+  height: 28px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.05) 0px,
+      rgba(255, 255, 255, 0.05) 2px,
+      transparent 2px,
+      transparent 6px
+    ),
+    #050507;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.dni-friends-steps {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 0;
+}
+
+.dni-step {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.54);
+  text-transform: uppercase;
+}
+
+.dni-step__dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.05);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.72);
+  flex-shrink: 0;
+}
+
+.dni-step.is-filled .dni-step__dot {
+  background: #fff;
+  border-color: #fff;
+  color: #0b0b0b;
+}
+
+.dni-step.is-pending .dni-step__dot {
+  border-color: rgba(255, 214, 120, 0.8);
+  background: rgba(255, 214, 120, 0.18);
+  color: #ffe39a;
+}
+
+.dni-step__line {
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.18);
+  min-width: 10px;
+}
+
+.dni-step__line.is-filled {
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.dni-barcode {
+  height: 20px;
+  width: 100%;
+  border-radius: 3px;
+  opacity: 0.52;
+  background: repeating-linear-gradient(
+    90deg,
+    #fff 0px, #fff 2px, transparent 2px, transparent 4px,
+    #fff 4px, #fff 5px, transparent 5px, transparent 8px,
+    #fff 8px, #fff 11px, transparent 11px, transparent 13px,
+    #fff 13px, #fff 14px, transparent 14px, transparent 17px
+  );
+}
+
+.vcard__ref-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ref-share__code {
+  padding: 4px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+}
+
+.vcard-pill {
+  padding: 4px 9px;
+  font-size: 8.5px;
+}
+
+/* =========================================================
+   Overlay de cadenas en X + candado central (sin DNI)
+   ========================================================= */
+.vcard-lock {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  border-radius: 15px;
+  overflow: hidden;
+}
+
+.vcard-lock__chains {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.85));
+  transition: opacity 0.25s ease, filter 0.25s ease;
+}
+
+.vcard-lock.is-open .vcard-lock__chains {
+  opacity: 0.45;
+  filter: blur(1.5px) drop-shadow(0 4px 8px rgba(0, 0, 0, 0.7));
+}
+
+.vcard-lock__badge {
+  position: relative;
+  z-index: 2;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid rgba(255, 255, 255, 0.62);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #2d2d34 0%, #0a0a0d 78%);
+  box-shadow:
+    0 18px 34px rgba(0, 0, 0, 0.88),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.vcard-lock__badge:hover,
+.vcard-lock__badge:focus-visible {
+  outline: none;
+  transform: scale(1.07);
+  border-color: #fff;
+  box-shadow:
+    0 20px 38px rgba(0, 0, 0, 0.92),
+    0 0 22px rgba(255, 255, 255, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.vcard-lock__badge[hidden],
+.vcard-unlock-pop[hidden] {
+  display: none !important;
+}
+
+.vcard-unlock-pop {
+  position: relative;
+  z-index: 3;
+  width: min(100%, 300px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  animation: vcardPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes vcardPopIn {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.vcard-unlock-pop__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 5px 5px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.52);
+  border-radius: 999px;
+  background: rgba(12, 12, 15, 0.94);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.85);
+}
+
+.vcard-unlock-pop__row > .icon {
+  width: 15px;
+  height: 15px;
+  color: rgba(255, 255, 255, 0.65);
+  flex-shrink: 0;
+}
+
+.vcard-unlock-pop__row input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  outline: none;
+}
+
+.vcard-unlock-pop__row input::placeholder {
+  color: rgba(255, 255, 255, 0.45);
+  letter-spacing: 0.02em;
+}
+
+.vcard-unlock-pop__go {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #0b0b0b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.16s ease, opacity 0.16s ease;
+}
+
+.vcard-unlock-pop__go:hover {
+  background: #dedee3;
+}
+
+.vcard-unlock-pop__go:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.vcard-unlock-pop__go .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.vcard-unlock-pop__close {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.vcard-unlock-pop__close:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.vcard-unlock-pop__error {
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(25, 8, 8, 0.9);
+  color: #ffaaaa;
+  font-size: 10.5px;
+  text-align: center;
+}
+
+.vcard-lock__icon {
+  width: 30px;
+  height: 30px;
+  color: #fff;
+}
+
+.vcard-lock__badge strong {
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.vcard-lock__badge span {
+  color: rgba(255, 255, 255, 0.66);
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+
+@media (max-width: 440px) {
+  .vcard__face {
+    aspect-ratio: auto;
+    min-height: 228px;
+    padding: 13px 14px 12px;
+  }
+
+  .dni-body {
+    grid-template-columns: 58px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .dni-avatar {
+    width: 54px;
+    height: 64px;
+    font-size: 13px;
+  }
+
+  .dni-step span {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vcard {
+    transition: transform 0.2s ease;
+  }
+
+  .vcard__glare {
+    display: none;
+  }
+}
+
+/* =========================================================
+   Diseño ultra-limpio de tarjeta virtual 3D con círculos
+   ========================================================= */
+.vc-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.vc-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vc-logo {
+  width: 28px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.vc-brand strong {
+  color: rgba(255, 255, 255, 0.92);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.vc-count {
+  color: rgba(255, 255, 255, 0.72);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.vcard__face.is-reward .vc-count {
+  color: #a9f0c5;
+}
+
+.vc-circles {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px 10px;
+  justify-items: center;
+  align-items: center;
+  padding: 6px 8px;
+}
+
+.vc-circles--friends {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  padding: 12px 14px;
+}
+
+.vcircle {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(255, 255, 255, 0.45);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.vcircle--lg {
+  width: 48px;
+  height: 48px;
+  font-size: 13px;
+}
+
+.vcircle .icon {
+  width: 17px;
+  height: 17px;
+}
+
+.vcircle--lg .icon {
+  width: 21px;
+  height: 21px;
+}
+
+.vcircle.is-filled {
+  border-style: solid;
+  border-color: #fff;
+  background: #fff;
+  color: #0b0b0b;
+}
+
+.vcircle.is-pending {
+  border-style: solid;
+  border-color: rgba(255, 214, 120, 0.8);
+  background: rgba(255, 214, 120, 0.14);
+  color: #ffe39a;
+}
+
+.vcircle--gift {
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.52);
+  background: rgba(255, 255, 255, 0.09);
+  color: #fff;
+  font-weight: 700;
+}
+
+.vcircle--gift.is-unlocked {
+  border-color: #8fe3b0;
+  background: #1faa59;
+  color: #062111;
+  box-shadow: 0 0 18px rgba(31, 170, 89, 0.45);
+}
+
+.vc-foot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vc-holder {
+  color: rgba(255, 255, 255, 0.6);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vc-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.vc-ref-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.vc-ref-code {
+  color: #fff;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+}
+
+.vc-pill {
+  padding: 4px 9px;
+  font-size: 8.5px;
+}
+
+.vc-flip {
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.25s ease;
+}
+
+.vc-flip:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.65);
+  transform: rotate(90deg);
+}
+
+.vc-flip .icon {
+  width: 14px;
+  height: 14px;
+}
+
+@media (max-width: 440px) {
+  .vcircle {
+    width: 34px;
+    height: 34px;
+    font-size: 10px;
+  }
+
+  .vcircle--lg {
+    width: 42px;
+    height: 42px;
+    font-size: 12px;
+  }
+
+  .vc-circles {
+    gap: 10px 6px;
+    padding: 4px 2px;
+  }
+
+  .vc-circles--friends {
+    gap: 10px;
+    padding: 8px 4px;
+  }
+}
+
+/* =========================================================
+   Botón QR dentro de la tarjeta virtual + modal QR ampliado
+   ========================================================= */
+.vc-holder-qr {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vc-qr-btn {
+  width: 40px;
+  height: 40px;
+  padding: 3px;
+  border: 0;
+  border-radius: 7px;
+  background: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: zoom-in;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  transition: transform 0.18s ease;
+}
+
+.vc-qr-btn:hover {
+  transform: scale(1.08);
+}
+
+.vc-qr-btn svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+dialog.qr-dialog {
+  border: 0;
+  padding: 16px;
+  background: transparent;
+  max-width: 360px;
+  width: 100%;
+  margin: auto;
+}
+
+dialog.qr-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.82);
+  backdrop-filter: blur(6px);
+}
+
+.qr-dialog__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 26px 22px 24px;
+  border-radius: 22px;
+  background: #fff;
+  color: #0b0b0b;
+  text-align: center;
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.65);
+}
+
+.qr-dialog__close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(11, 11, 11, 0.08);
+  color: #0b0b0b;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.qr-dialog__logo {
+  width: 52px;
+  height: 44px;
+  object-fit: contain;
+  filter: invert(1);
+}
+
+.qr-dialog__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.qr-dialog__code {
+  width: 220px;
+  height: 220px;
+  padding: 10px;
+  border: 1px solid rgba(11, 11, 11, 0.12);
+  border-radius: 14px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qr-dialog__code svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.qr-dialog__fallback {
+  font-family: var(--mono);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.qr-dialog__holder {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.qr-dialog__token {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: rgba(11, 11, 11, 0.56);
+}
+
+/* =========================================================
+   Refinamiento editorial de la tarjeta virtual 3D y candado real
+   (mismo fondo split + grain del sitio, papel mate, acero cepillado)
+   ========================================================= */
+.member-section {
+  padding: clamp(92px, 11vw, 116px) clamp(16px, 4vw, 32px) clamp(26px, 3.5vw, 40px);
+  background:
+    linear-gradient(90deg, transparent 0 var(--split), var(--black) var(--split) 100%),
+    url('../img/grain.png') 0 0 / 256px 256px,
+    var(--grain);
+  border-bottom: 0;
+}
+
+.vcard-scene {
+  perspective: 1400px;
+}
+
+.vcard-scene.is-locked .vcard {
+  filter: blur(2.8px) grayscale(0.55) brightness(0.54);
+}
+
+.vcard__face {
+  border-radius: 10px;
+  padding: 20px 22px;
+  border: 1px solid rgba(251, 251, 253, 0.17);
+  box-shadow:
+    0 26px 46px rgba(0, 0, 0, 0.56),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.vcard__face--front {
+  background:
+    url('../img/grain.png') 0 0 / 220px 220px,
+    linear-gradient(155deg, #1b1b1e 0%, #101012 100%);
+  background-blend-mode: soft-light, normal;
+}
+
+.vcard__face--back {
+  background:
+    url('../img/grain.png') 0 0 / 220px 220px,
+    linear-gradient(155deg, #212125 0%, #121215 100%);
+  background-blend-mode: soft-light, normal;
+}
+
+.vcard__face.is-reward {
+  border-color: rgba(251, 251, 253, 0.58);
+  box-shadow:
+    0 26px 46px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.vcard__glare {
+  background: radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.1) 0%, transparent 52%);
+  opacity: 0.6;
+}
+
+.vc-brand strong.display {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--white);
+}
+
+.vc-count {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: rgba(251, 251, 253, 0.68);
+}
+
+.vcard__face.is-reward .vc-count {
+  color: var(--white);
+}
+
+/* Círculos estilo perforación/sello en cartulina mate */
+.vcircle {
+  border: 1px solid rgba(251, 251, 253, 0.24);
+  background: rgba(0, 0, 0, 0.28);
+  color: rgba(251, 251, 253, 0.48);
+  font-family: var(--body);
+  font-size: 11.5px;
+  font-weight: 600;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+.vcircle.is-filled {
+  border-color: var(--white);
+  background: var(--white);
+  color: var(--black);
+  box-shadow: none;
+}
+
+.vcircle.is-pending {
+  border-color: rgba(251, 251, 253, 0.52);
+  background: rgba(251, 251, 253, 0.12);
+  color: var(--white);
+}
+
+.vcircle--gift {
+  border: 1.5px solid rgba(251, 251, 253, 0.55);
+  background: transparent;
+  color: var(--white);
+  font-weight: 700;
+  box-shadow:
+    inset 0 0 0 3px rgba(16, 16, 18, 0.9),
+    inset 0 0 0 4px rgba(251, 251, 253, 0.22);
+}
+
+.vcircle--gift.is-unlocked {
+  border-color: var(--white);
+  background: var(--white);
+  color: var(--black);
+  box-shadow: none;
+}
+
+.vc-holder {
+  font-family: var(--body);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: rgba(251, 251, 253, 0.62);
+}
+
+.vc-qr-btn {
+  border-radius: 4px;
+  padding: 2.5px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+}
+
+.vc-flip {
+  border-color: rgba(251, 251, 253, 0.24);
+  background: transparent;
+}
+
+/* Candado esculpido directo sobre las cadenas (sin círculo genérico) */
+.vcard-lock {
+  border-radius: 20px;
+}
+
+.vcard-lock__chains {
+  filter: none;
+}
+
+.vcard-lock.is-open .vcard-lock__chains {
+  opacity: 0.38;
+  filter: blur(1.4px);
+}
+
+.vcard-lock__badge {
+  width: auto;
+  height: auto;
+  padding: 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.85));
+}
+
+.vcard-lock__badge:hover,
+.vcard-lock__badge:focus-visible {
+  transform: scale(1.06);
+  box-shadow: none;
+  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.92)) brightness(1.1);
+}
+
+.vcard-lock__padlock {
+  width: 60px;
+  height: 73px;
+  display: block;
+}
+
+/* Input editorial minimalista al abrir el candado (no pill genérica) */
+.vcard-unlock-pop {
+  width: min(100%, 272px);
+}
+
+.vcard-unlock-pop__row {
+  padding: 4px 4px 4px 12px;
+  gap: 6px;
+  border: 1px solid rgba(251, 251, 253, 0.34);
+  border-radius: 6px;
+  background: rgba(11, 11, 12, 0.94);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 18px 34px rgba(0, 0, 0, 0.78);
+}
+
+.vcard-unlock-pop__row:focus-within {
+  border-color: rgba(251, 251, 253, 0.75);
+}
+
+.vcard-unlock-pop__row input {
+  font-family: var(--body);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--white);
+}
+
+.vcard-unlock-pop__row input::placeholder {
+  font-family: var(--body);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: rgba(251, 251, 253, 0.44);
+}
+
+.vcard-unlock-pop__go {
+  width: auto;
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 4px;
+  background: var(--white);
+  color: var(--black);
+  font-family: var(--body);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.vcard-unlock-pop__close {
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  background: transparent;
+  color: rgba(251, 251, 253, 0.62);
+}
+
+.vcard-unlock-pop__close:hover {
+  background: rgba(251, 251, 253, 0.12);
+  color: var(--white);
+}
+
+.vcard-unlock-pop__error {
+  border-radius: 4px;
+  font-family: var(--body);
+  font-weight: 500;
+}
+
+@media (max-width: 440px) {
+  .vcard__face {
+    padding: 16px;
+  }
+
+  .vc-brand strong.display {
+    font-size: 14px;
+  }
+
+  .vcard-lock__padlock {
+    width: 52px;
+    height: 64px;
+  }
+}
+
+/* =========================================================
+   Canvas split continuo (elimina costura entre tarjeta y hero) + soporte GSAP
+   ========================================================= */
+.split-canvas {
+  position: relative;
+  background:
+    linear-gradient(90deg, transparent 0 var(--split), var(--black) var(--split) 100%),
+    url('../img/grain.png') 0 0 / 256px 256px,
+    var(--grain);
+  overflow-x: clip;
+}
+
+.split-canvas::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--split);
+  z-index: 1;
+  width: 1px;
+  background: linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.08) 18%, rgba(255, 255, 255, 0.08) 82%, transparent 100%);
+  pointer-events: none;
+}
+
+@media (max-width: 900px) {
+  .split-canvas::after {
+    display: none;
+  }
+}
+
+.split-canvas .member-section {
+  position: relative;
+  z-index: 3;
+  background: transparent;
+  padding: clamp(92px, 11vw, 118px) clamp(16px, 4vw, 32px) clamp(40px, 5vw, 60px);
+  overflow: visible;
+}
+
+.split-canvas .hero {
+  background: transparent;
+  padding-top: clamp(28px, 4vw, 56px);
+  min-height: 620px;
+}
+
+.split-canvas .hero::after {
+  display: none;
+}
+
+.vcard-lock__badge,
+.vcard-chain,
+.padlock-shackle {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.vcard-lock__badge:hover,
+.vcard-lock__badge:focus-visible {
+  transform: none;
+}
+
+html.has-gsap .vcard,
+html.has-gsap .vcard.is-flipped {
+  transition: none;
+  transform: none;
+}
+
+/* =========================================================
+   Drawer lateral · Wallet móvil con tarjeta 3D protagonista
+   ========================================================= */
+.menu--wallet {
+  width: min(440px, 94vw);
+  padding: max(18px, env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom));
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.menu__card-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 12px 0;
+}
+
+.menu__card-stage .member-card-mount {
+  width: 100%;
+  max-width: 100%;
+}
+
+.menu__foot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.menu__foot-row .menu__agenda,
+.menu__foot-row .menu__sound {
+  align-self: auto;
+  flex: 1 1 auto;
+  justify-content: center;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .menu--wallet {
+    width: 100vw;
+    border-left: 0;
+    padding-inline: 16px;
+  }
+
+  .menu__card-stage .vcard__face {
+    min-height: 214px;
+    padding: 16px;
+  }
+}
+
+/* =========================================================
+   Sidebar equilibrado (tarjeta 3D + accesos compactos + visible sobre fondo)
+   ========================================================= */
+.menu--wallet {
+  width: min(400px, 89vw);
+  padding: max(16px, env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  border-left: 1px solid rgba(251, 251, 253, 0.14);
+}
+
+.menu__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 14px 0 8px;
+  min-height: 0;
+}
+
+.menu__card-stage {
+  flex: 0 0 auto;
+  padding: 0;
+  width: 100%;
+}
+
+.menu__card-stage .vcard__face {
+  aspect-ratio: 1.62 / 1;
+  min-height: 196px;
+  padding: 15px 16px;
+}
+
+.menu__card-stage .vcircle {
+  width: 32px;
+  height: 32px;
+  font-size: 10.5px;
+}
+
+.menu__card-stage .vcircle--lg {
+  width: 42px;
+  height: 42px;
+  font-size: 12px;
+}
+
+.menu__card-stage .vc-circles {
+  gap: 9px 6px;
+  padding: 4px 0;
+}
+
+.menu__card-stage .vc-qr-btn {
+  width: 34px;
+  height: 34px;
+}
+
+.menu__card-stage .vc-holder {
+  max-width: 155px;
+  font-size: 9.5px;
+}
+
+.menu__card-hint {
+  margin: -6px 2px 0;
+  color: rgba(255, 255, 255, 0.56);
+  font-size: 11px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.menu__card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: -6px;
+}
+
+.menu__card-actions[hidden] {
+  display: none;
+}
+
+.menu__sub-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.88);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.menu__sub-btn:hover,
+.menu__sub-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.36);
+  color: #fff;
+}
+
+.menu__sub-btn .icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.menu--wallet .menu__body {
+  justify-content: center;
+  gap: 16px;
+}
+
+.menu--wallet .menu__foot {
+  padding-top: 12px;
+  gap: 10px;
+}
+
+.menu__foot-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: rgba(255, 255, 255, 0.32);
+  font-size: 11px;
+}
+
+.menu__quiet-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  padding: 4px 2px;
+  color: rgba(255, 255, 255, 0.56);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+.menu__quiet-link:hover,
+.menu__quiet-link:focus-visible {
+  color: #fff;
+}
+
+.menu__quiet-link .icon {
+  width: 12px;
+  height: 12px;
+}
+
+/* Reverso de referidos limpio en pantallas angostas */
+.vc-foot--back {
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.vc-ref-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.vc-ref-btns {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+/* Barra inferior fija tipo app (solo móvil) */
+.bottom-nav {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .topbar__desktop-only {
+    display: none !important;
+  }
+
+  .topbar__actions {
+    padding-top: 0;
+  }
+
+  .client-access--refresh .client-access__label {
+    display: none;
+  }
+
+  .client-access--refresh {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 90;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    background: rgba(12, 12, 12, 0.9);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+
+  .bottom-nav__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 48px;
+    padding: 6px 4px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.56);
+    font-family: var(--mono);
+    font-size: 8.5px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    transition: color 0.18s ease, background 0.18s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .bottom-nav__item .icon {
+    width: 19px;
+    height: 19px;
+  }
+
+  .bottom-nav__item:hover,
+  .bottom-nav__item:focus-visible {
+    color: #fff;
+  }
+
+  .bottom-nav__item.is-active,
+  .bottom-nav__item[aria-expanded="true"] {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .footer {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Modal «Mis citas» limpio y con pestañas */
+.client-modal__bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.round-btn--sm {
+  width: 38px;
+  height: 38px;
+}
+
+.round-btn--sm[hidden] {
+  display: none;
+}
+
+#clientRefresh.is-refreshing .icon {
+  animation: clientSpin 0.8s linear infinite;
+}
+
+@keyframes clientSpin {
+  to { transform: rotate(360deg); }
+}
+
+.client-compact-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.client-compact-head .client-modal__title {
+  margin: 0;
+}
+
+.client-session-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: rgba(255, 255, 255, 0.62);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.client-session-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.28);
+}
+
+.client-text-btn {
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+  color: rgba(255, 255, 255, 0.78);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+  transition: color 0.16s ease, text-decoration-color 0.16s ease;
+}
+
+.client-text-btn:hover,
+.client-text-btn:focus-visible {
+  color: #fff;
+  text-decoration-color: #fff;
+}
+
+.client-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 16px;
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.client-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.6);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.client-tab span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font-size: 9px;
+}
+
+.client-tab.is-active {
+  background: #fff;
+  color: #0b0b0b;
+}
+
+.client-tab.is-active span {
+  background: rgba(11, 11, 11, 0.12);
+}
+
+.client-card__bottom {
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.client-card__quick {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.client-pill--qr {
+  border-color: rgba(255, 255, 255, 0.48);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.client-pill--qr:hover,
+.client-pill--qr:focus-visible {
+  background: #fff;
+  border-color: #fff;
+  color: #0b0b0b;
+}
+
+.client-pill--qr .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.client-active-note {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(255, 255, 255, 0.64);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.client-active-note[hidden],
+.client-results__foot .btn[hidden] {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  .menu--wallet {
+    width: min(370px, 89vw);
+    border-left: 1px solid rgba(251, 251, 253, 0.14);
+    padding-inline: 15px;
+  }
+
+  .menu__card-stage .vcard__face {
+    min-height: 186px;
+    padding: 14px;
+  }
+
+  .menu__card-stage .vcircle {
+    width: 30px;
+    height: 30px;
+  }
+
+  .menu__card-stage .vc-brand strong.display {
+    font-size: 13.5px;
+  }
+
+  .topbar__actions {
+    gap: 8px;
+  }
+
+  .vc-ref-code {
+    font-size: 9px;
+  }
+
+  .menu__sub-btn {
+    font-size: 8.5px;
+    letter-spacing: 0.08em;
+    padding: 0 8px;
+  }
+}
+
+/* =========================================================
+   Minimal App Theme · OLED black & white (estilo Apple Wallet)
+   ========================================================= */
+body {
+  background: #000000;
+  color: var(--white);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Elimina split 50/50 y textura grain ruidosa en todas las superficies */
+.grain,
+.split-bg,
+.splash {
+  background: #000000;
+}
+
+.hero {
+  background:
+    radial-gradient(72% 48% at 50% 0%, rgba(255, 255, 255, 0.07) 0%, transparent 72%),
+    #000000;
+}
+
+.hero::after {
+  display: none;
+}
+
+.prices {
+  background: #000000;
+}
+
+.footer {
+  background: #000000;
+  border-top: 1px solid var(--line-subtle);
+}
+
+.topbar {
+  border-bottom: 1px solid transparent;
+}
+
+.topbar.is-scrolled {
+  background: rgba(0, 0, 0, 0.72);
+  border-bottom-color: var(--line-subtle);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+.client-access {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--white);
+  font-family: var(--body);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  border-radius: 999px;
+}
+
+.client-access:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #fff;
+}
+
+.round-btn {
+  border-color: var(--line-subtle);
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.round-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: var(--line-strong);
+}
+
+/* Botón principal sólido blanco sobre negro OLED */
+.btn--dark {
+  border-radius: 14px;
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #000000;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.btn--dark:hover:not(:disabled) {
+  background: #e5e5ea;
+  border-color: #e5e5ea;
+  color: #000000;
+  transform: translateY(-1px);
+}
+
+/* Hero limpio */
+.hero__rule {
+  width: 28px;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.hero__name {
+  font-size: clamp(2.2rem, 4vw, 3.8rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.02;
+}
+
+.hero__role {
+  color: rgba(245, 245, 247, 0.86);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.hero__meta {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.lineup__card {
+  border-radius: 20px;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+.hero__controls-head h2 {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: rgba(245, 245, 247, 0.86);
+}
+
+.hero__count {
+  font-family: var(--body);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+/* Selector numérico estilo segmented control */
+.nums {
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line-subtle);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.num {
+  flex: 1 1 0;
+  width: auto;
+  height: 38px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: rgba(245, 245, 247, 0.62);
+  font-family: var(--body);
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 0.2s var(--ease), color 0.2s ease, transform 0.15s ease;
+}
+
+.num:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.num[aria-pressed="true"] {
+  border: 0;
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.hero__hint {
+  display: none;
+}
+
+.hero__next {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.hero__next strong {
+  color: var(--white);
+  font-weight: 600;
+}
+
+.hero__prices-link {
+  font-family: var(--body);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.hero__prices-link:hover {
+  color: #ffffff;
+}
+
+/* Tarifario estilo lista agrupada Apple Wallet */
+.prices__head .rule-line {
+  width: 28px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.prices__title {
+  font-size: clamp(2.1rem, 4.4vw, 3.4rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.04;
+}
+
+.prices__sub {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.prices__sub span {
+  color: rgba(245, 245, 247, 0.62);
+}
+
+.price-filters {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.price-filters::-webkit-scrollbar {
+  display: none;
+}
+
+.price-filters .category-chip {
+  flex-shrink: 0;
+  border-color: var(--line-subtle);
+  background: var(--surface-2);
+  color: rgba(245, 245, 247, 0.72);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.price-filters .category-chip:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-3);
+  color: #fff;
+}
+
+.price-filters .category-chip.is-active {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #000000;
+}
+
+.category-chip__count {
+  font-family: var(--body);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.price-list {
+  border: 1px solid var(--line-subtle);
+  border-radius: 20px;
+  background: var(--surface-1);
+  overflow: hidden;
+}
+
+.price-empty {
+  padding: 28px 22px;
+  border: 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+.price-row {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--line-subtle);
+  transition: background 0.18s ease;
+}
+
+.price-row:first-child {
+  border-top: 0;
+}
+
+.price-row:last-child {
+  border-bottom: 0;
+}
+
+.price-row:hover {
+  padding: 16px 20px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.price-row__icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--white);
+}
+
+.price-row__icon .icon {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.6;
+}
+
+.price-row__name {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.price-row__desc {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.price-row__right {
+  gap: 3px;
+}
+
+.price-row__price {
+  font-family: var(--body);
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.price-row__time {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--muted);
+  font-family: var(--body);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.closing__kicker {
+  font-family: var(--body);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+.closing__title {
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+.closing__meta {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.footer__line {
+  font-family: var(--body);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.footer__copy {
+  color: rgba(142, 142, 147, 0.72);
+}
+
+/* Sidebar Wallet ultra limpio */
+.menu,
+.menu--wallet {
+  background: #0a0a0c;
+  border-left: 1px solid var(--line-subtle);
+  box-shadow: -32px 0 80px rgba(0, 0, 0, 0.78);
+}
+
+.menu__bar {
+  border-bottom: 1px solid var(--line-subtle);
+}
+
+.menu__card-hint {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.menu__sub-btn {
+  border: 1px solid var(--line-subtle);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--white);
+  font-family: var(--body);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+.menu__sub-btn:hover,
+.menu__sub-btn:focus-visible {
+  background: var(--surface-3);
+  border-color: var(--line-strong);
+}
+
+.menu__quiet-link {
+  font-family: var(--body);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.menu__foot p {
+  font-family: var(--body);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: rgba(142, 142, 147, 0.72);
+  text-align: center;
+}
+
+/* Tarjeta 3D estilo Apple Card / Wallet satinada */
+.vcard__face {
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 24px 50px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.vcard__face--front {
+  background: linear-gradient(155deg, #242428 0%, #141416 52%, #0c0c0e 100%);
+  background-blend-mode: normal;
+}
+
+.vcard__face--back {
+  background: linear-gradient(155deg, #1f1f23 0%, #121214 55%, #0a0a0c 100%);
+  background-blend-mode: normal;
+}
+
+.vc-brand strong.display {
+  font-family: var(--display);
+  font-style: normal;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+
+.vc-count {
+  font-family: var(--body);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.vcircle {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: none;
+}
+
+.vcircle.is-filled {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #000000;
+}
+
+/* Barra inferior móvil OLED */
+@media (max-width: 900px) {
+  .bottom-nav {
+    background: rgba(8, 8, 10, 0.82);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+  }
+
+  .bottom-nav__item {
+    font-family: var(--body);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: rgba(245, 245, 247, 0.48);
+    border-radius: 12px;
+  }
+
+  .bottom-nav__item.is-active,
+  .bottom-nav__item[aria-expanded="true"] {
+    background: transparent;
+    color: #ffffff;
+  }
+}
+
+/* Booking & «Mis citas» sin grain ni bordes punteados */
+.booking__left {
+  background: #0d0d0f;
+}
+
+.booking__right {
+  background: #000000;
+}
+
+.summary-card {
+  border: 1px solid var(--line-subtle);
+  border-radius: 20px;
+  background: var(--surface-1);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.summary-card__rule {
+  background: var(--line-subtle);
+}
+
+.booking__note {
+  font-family: var(--body);
+  font-size: 11.5px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.panel-mini,
+.slot-empty,
+.booking__alert {
+  border-style: solid;
+}
+
+.client-modal__panel {
+  border: 1px solid var(--line-subtle);
+  border-radius: 24px;
+  background: #0e0e10;
+  box-shadow: 0 36px 90px rgba(0, 0, 0, 0.72);
+}
+
+.client-modal__bar {
+  border-bottom: 1px solid var(--line-subtle);
+}
+
+.client-modal__tag {
+  font-family: var(--body);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.client-session-bar,
+.client-text-btn {
+  font-family: var(--body);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.client-tabs {
+  border: 1px solid var(--line-subtle);
+  border-radius: 14px;
+  background: var(--surface-2);
+  padding: 4px;
+}
+
+.client-tab {
+  border-radius: 10px;
+  font-family: var(--body);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.client-card {
+  border: 1px solid var(--line-subtle);
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+
+.client-card.is-upcoming {
+  border-color: var(--line-strong);
+  background: var(--surface-3);
+}
+
+.client-card__date {
+  font-family: var(--body);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.client-card__service {
+  font-family: var(--display);
+  font-style: normal;
+  font-weight: 700;
+  font-stretch: 100%;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+
+.client-card__bottom {
+  border-top: 1px solid var(--line-subtle);
+}
+
+.client-card__code {
+  font-family: var(--body);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.client-badge {
+  font-family: var(--body);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.client-pill {
+  font-family: var(--body);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  border-radius: 999px;
+}
+
+.client-pill--qr {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #000000;
+}
+
+.client-pill--qr:hover,
+.client-pill--qr:focus-visible {
+  background: #e5e5ea;
+  border-color: #e5e5ea;
+  color: #000000;
+}
+
+.client-empty {
+  border: 1px solid var(--line-subtle);
+  border-radius: 16px;
+  background: var(--surface-1);
+}
+
+.client-active-note {
+  border: 1px solid var(--line-subtle);
+  border-radius: 14px;
+  background: var(--surface-1);
+  color: var(--muted);
+}
+
+@media (max-width: 900px) {
+  .price-row {
+    padding: 14px 16px;
+  }
+
+  .price-row:hover {
+    padding: 14px 16px;
+  }
+
+  .hero__name {
+    font-size: clamp(2rem, 8.6vw, 2.8rem);
+  }
+
+  .prices__title {
+    font-size: clamp(1.9rem, 7.6vw, 2.6rem);
+  }
+}
+
+/* =========================================================
+   Refinamiento tras revisión en video (móvil + booking OLED)
+   ========================================================= */
+
+/* 1. Selector de barberos corregido (full-width grid, sin colapsar) */
+.hero__controls {
+  width: 100%;
+  max-width: 390px;
+  align-items: stretch;
+}
+
+.hero__controls-head {
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.nums {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 4px;
+  width: 100% !important;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px;
+  border: 1px solid var(--line-subtle);
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.nums::-webkit-scrollbar {
+  display: none;
+}
+
+.num {
+  flex: 1 0 42px;
+  width: auto;
+  min-width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* 2. Hero móvil encuadrado limpio sin cortar "Lista de precios" */
+@media (max-width: 900px) {
+  .hero {
+    min-height: 100svh;
+    justify-content: space-between;
+    padding: 78px 18px calc(86px + env(safe-area-inset-bottom));
+    --card-w: clamp(210px, 56vw, 290px);
+  }
+
+  .hero__copy {
+    margin: 0;
+  }
+
+  .hero__lineup {
+    margin: 12px auto 14px;
+  }
+
+  .hero__controls {
+    max-width: none;
+    margin: 0;
+    gap: 12px;
+  }
+
+  .hero__controls-head {
+    justify-content: space-between;
+  }
+
+  .hero__prices-link {
+    display: none !important;
+  }
+
+  .hero__next {
+    margin-top: -2px;
+    font-size: 11.5px;
+  }
+
+  .footer {
+    padding-bottom: calc(108px + env(safe-area-inset-bottom));
+  }
+}
+
+/* 3. Sidebar Wallet estructurado desde arriba sin vacíos enormes */
+.menu--wallet .menu__body {
+  justify-content: flex-start;
+  gap: 18px;
+  padding: 18px 0 10px;
+}
+
+.menu__card-stage {
+  position: relative;
+  z-index: 2;
+  padding-block: 6px;
+}
+
+.prices {
+  scroll-margin-top: 64px;
+}
+
+.menu__wallet-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.menu__wallet-title {
+  color: #ffffff;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.menu__wallet-sub {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.menu__card-hint {
+  margin: -2px 2px 0;
+  text-align: left;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.menu__card-actions {
+  margin-top: -2px;
+}
+
+.menu__perks {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-subtle);
+  border-radius: 16px;
+  background: var(--surface-1);
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.menu__perk {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+}
+
+.menu__perk + .menu__perk {
+  border-top: 1px solid var(--line-subtle);
+}
+
+.menu__perk-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--white);
+}
+
+.menu__perk-icon .icon {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.7;
+}
+
+.menu__perk strong {
+  display: block;
+  color: var(--white);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.menu__perk small {
+  display: block;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.35;
+  margin-top: 1px;
+}
+
+/* 4. Panel de reserva OLED dark minimal (coherente con toda la app) */
+.booking__panel {
+  border: 1px solid var(--line-subtle);
+  border-radius: 20px;
+  background: #101012;
+  color: var(--white);
+  padding: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.booking__actions {
+  border-top: 1px solid var(--line-subtle);
+  margin-top: 16px;
+  padding-top: 14px;
+}
+
+.booking__panel .btn--solid {
+  border-radius: 14px;
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #000000;
+  font-weight: 700;
+}
+
+.booking__panel .btn--solid:hover:not(:disabled) {
+  background: #e5e5ea;
+  border-color: #e5e5ea;
+}
+
+.booking__panel .btn--solid:disabled {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: transparent;
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.booking__panel .btn--text {
+  color: rgba(245, 245, 247, 0.8);
+}
+
+.booking__panel .btn--ghost {
+  border-color: var(--line-strong);
+  color: var(--white);
+  border-radius: 14px;
+}
+
+.booking__panel .btn--ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.booking-empty {
+  border: 1px solid var(--line-subtle);
+  color: var(--muted);
+}
+
+/* Filtros del paso 1 */
+.service-filters {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: 12px;
+  padding-bottom: 2px;
+}
+
+.service-filters::-webkit-scrollbar {
+  display: none;
+}
+
+.service-filters .category-chip {
+  flex-shrink: 0;
+  border-color: var(--line-subtle);
+  background: #18181b;
+  color: rgba(245, 245, 247, 0.72);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.service-filters .category-chip:hover {
+  background: #222226;
+  border-color: var(--line-strong);
+  color: #ffffff;
+}
+
+.service-filters .category-chip.is-active {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #000000;
+}
+
+/* Servicios del paso 1 */
+.service-option {
+  border-bottom: 1px solid var(--line-subtle);
+  border-radius: 14px;
+  padding: 13px 10px;
+  color: var(--white);
+}
+
+.service-option:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.service-option.is-selected {
+  background: #ffffff;
+  color: #000000;
+}
+
+.service-option__icon {
+  border: 0;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--white);
+}
+
+.service-option.is-selected .service-option__icon {
+  background: rgba(0, 0, 0, 0.08);
+  color: #000000;
+}
+
+.service-option__desc {
+  color: var(--muted);
+}
+
+.service-option.is-selected .service-option__desc {
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.service-option__meta {
+  font-family: var(--body);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: rgba(142, 142, 147, 0.9);
+}
+
+.service-option.is-selected .service-option__meta {
+  color: rgba(0, 0, 0, 0.62);
+}
+
+.service-option__tag {
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  color: rgba(245, 245, 247, 0.82);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.service-option.is-selected .service-option__tag {
+  background: rgba(0, 0, 0, 0.1);
+  color: #000000;
+}
+
+.service-option__price {
+  font-family: var(--body);
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+.service-option__check {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.service-option.is-selected .service-option__check {
+  border-color: #000000;
+  background: #000000;
+  color: #ffffff;
+}
+
+/* Paso 2 · días y horarios */
+.panel-mini {
+  border: 1px solid var(--line-subtle);
+  background: #18181b;
+  color: var(--muted);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.panel-mini strong,
+.panel-mini__price {
+  color: #ffffff;
+  font-family: var(--body);
+}
+
+.schedule-line strong {
+  color: #ffffff;
+}
+
+.schedule-line span {
+  color: var(--muted);
+}
+
+.day-btn {
+  border: 1px solid var(--line-subtle);
+  border-radius: 12px;
+  background: #18181b;
+  color: var(--white);
+}
+
+.day-btn:hover:not(:disabled):not([aria-pressed="true"]) {
+  border-color: var(--line-strong);
+  background: #222226;
+}
+
+.day-btn__dow {
+  color: var(--muted);
+}
+
+.day-btn__num {
+  font-family: var(--body);
+  font-weight: 700;
+  font-size: 19px;
+}
+
+.day-btn.is-today:not([aria-pressed="true"]):not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.36);
+}
+
+.day-btn[aria-pressed="true"] {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+
+.day-btn[aria-pressed="true"] .day-btn__dow {
+  color: rgba(0, 0, 0, 0.62);
+}
+
+.day-btn:disabled {
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.02);
+  color: rgba(255, 255, 255, 0.24);
+}
+
+.slots-head {
+  color: var(--muted);
+}
+
+.slots-head strong {
+  color: #ffffff;
+}
+
+.slot-group__label {
+  font-family: var(--body);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.slot {
+  border: 1px solid var(--line-subtle);
+  border-radius: 12px;
+  background: #18181b;
+  color: var(--white);
+  box-shadow: none;
+}
+
+.slot:hover {
+  border-color: var(--line-strong);
+  background: #222226;
+}
+
+.slot.is-selected {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #000000;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+
+.slots-placeholder {
+  border: 1px solid var(--line-subtle);
+  background: #18181b;
+  color: var(--muted);
+}
+
+.slots-placeholder strong {
+  color: #ffffff;
+}
+
+.slot-summary {
+  border: 1px solid var(--line-subtle);
+  border-radius: 12px;
+  background: #18181b;
+  color: rgba(245, 245, 247, 0.86);
+}
+
+.slot-summary strong {
+  color: #ffffff;
+}
+
+.sk {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.06) 25%, rgba(255, 255, 255, 0.13) 50%, rgba(255, 255, 255, 0.06) 75%);
+  background-size: 200% 100%;
+}
+
+/* Paso 3 · formulario oscuro */
+.field label {
+  color: rgba(245, 245, 247, 0.9);
+}
+
+.input-wrap {
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: #18181b;
+}
+
+.input-wrap:focus-within {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.14);
+}
+
+.input-prefix {
+  border-right: 1px solid var(--line-subtle);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(245, 245, 247, 0.82);
+}
+
+.input-prefix .icon {
+  color: var(--white);
+}
+
+.input-wrap input {
+  color: #ffffff;
+}
+
+.input-wrap input::placeholder {
+  color: rgba(255, 255, 255, 0.34);
+}
+
+.field__help,
+.privacy-note {
+  color: var(--muted);
+}
+
+.field__error {
+  color: #ff7b7b;
+}
+
+.dni-name {
+  color: #ffffff;
+}
+
+.dni-loyalty {
+  color: rgba(245, 245, 247, 0.78);
+  border-color: var(--line-subtle);
+  background: #18181b;
+}
+
+.reward-option {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+
+/* Paso 4 · confirmación oscura */
+.success__badge {
+  background: #ffffff;
+  color: #000000;
+}
+
+.success__headline {
+  color: #ffffff;
+}
+
+.success__code {
+  border: 1px solid var(--line-strong);
+  background: #18181b;
+}
+
+.success__code > span {
+  color: var(--muted);
+}
+
+.success__code strong {
+  color: #ffffff;
+  font-family: var(--body);
+  font-weight: 700;
+}
+
+.copy-btn {
+  background: #ffffff;
+  color: #000000;
+}
+
+.copy-btn:hover {
+  background: #e5e5ea;
+}
+
+.success__ticket {
+  border: 1px solid var(--line-subtle);
+  background: #18181b;
+}
+
+.success__barber img {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.success__barber small,
+.success__rows small {
+  color: var(--muted);
+}
+
+.success__barber strong,
+.success__rows strong {
+  color: #ffffff;
+}
+
+.success__rows > div {
+  border-top-color: var(--line-subtle);
+}
+
+.success__rows .success__total {
+  border-top-color: var(--line-strong);
+}
+
+.success__referral {
+  border: 1px solid var(--line-subtle);
+  background: #18181b;
+  color: var(--white);
+}
+
+.success__referral p {
+  color: var(--muted);
+}
+
+.success__referral-row code {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.booking__alert {
+  border-color: rgba(255, 107, 107, 0.45);
+  background: rgba(255, 69, 58, 0.14);
+  color: #ffb3ad;
+}
+
+/* =========================================================
+   Apple HIG / iOS Liquid Glass Polish (sin dependencias)
+   ========================================================= */
+:root {
+  --surface-1: #161618;
+  --surface-2: #1c1c1e;
+  --surface-3: #2c2c2e;
+  --line-subtle: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.18);
+  --label-secondary: rgba(235, 235, 245, 0.62);
+  --label-tertiary: rgba(235, 235, 245, 0.38);
+  --display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Montserrat', system-ui, sans-serif;
+  --body: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Montserrat', system-ui, sans-serif;
+  --mono: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Montserrat', system-ui, sans-serif;
+  --spring: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Jerarquía óptica más serena y legible (SF Pro en iOS/macOS, Montserrat en Android/Linux) */
+body {
+  letter-spacing: -0.008em;
+}
+
+.hero__name {
+  font-weight: 700;
+  letter-spacing: -0.032em;
+  line-height: 1.04;
+}
+
+.hero__role {
+  color: rgba(245, 245, 247, 0.88);
+  font-weight: 500;
+  font-size: clamp(0.96rem, 1.3vw, 1.15rem);
+}
+
+.hero__meta {
+  color: var(--label-secondary);
+  font-size: 13px;
+}
+
+.prices__title,
+.closing__title,
+.menu__wallet-title,
+.client-modal__title {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+/* Barra superior esmerilada estilo iOS */
+.topbar.is-scrolled {
+  background: rgba(12, 12, 14, 0.72);
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+}
+
+/* Fotos de barberos con profundidad y bisel sutil */
+.lineup__card {
+  border-radius: 24px;
+  box-shadow:
+    0 28px 64px rgba(0, 0, 0, 0.76),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+/* Segmented control táctil (iOS) + botones cápsula */
+.nums {
+  background: var(--surface-2);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  padding: 4px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.num {
+  height: 44px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--label-secondary);
+  transition: background 0.28s var(--spring), color 0.2s ease, transform 0.18s var(--spring);
+}
+
+.num:active {
+  transform: scale(0.94);
+}
+
+.num[aria-pressed="true"] {
+  background: #ffffff;
+  color: #000000;
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.38);
+}
+
+.btn--dark,
+.booking__panel .btn--solid,
+.client-modal .btn--solid,
+.menu__foot .btn {
+  border-radius: 999px;
+  min-height: 52px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: transform 0.2s var(--spring), background 0.2s ease, opacity 0.2s ease;
+}
+
+.btn--dark:active:not(:disabled),
+.booking__panel .btn--solid:active:not(:disabled),
+.client-modal .btn--solid:active:not(:disabled),
+.menu__foot .btn:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+/* Superficies agrupadas estilo Apple Dark Mode (#1c1c1e sobre #000000) */
+.price-list {
+  background: var(--surface-2);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 22px;
+}
+
+.price-row {
+  border-top-color: rgba(255, 255, 255, 0.08);
+  padding: 16px 18px;
+}
+
+.price-row:active {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.price-row__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.price-row__name {
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.price-row__desc,
+.price-row__time {
+  color: var(--label-secondary);
+}
+
+.price-filters .category-chip {
+  min-height: 36px;
+  padding: 0 14px;
+  background: var(--surface-2);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: var(--label-secondary);
+  transition: background 0.22s var(--spring), color 0.18s ease, transform 0.16s var(--spring);
+}
+
+.price-filters .category-chip:active {
+  transform: scale(0.95);
+}
+
+.price-filters .category-chip.is-active {
+  background: #ffffff;
+  color: #000000;
+  border-color: #ffffff;
+}
+
+/* Panel de reserva elevado estilo iOS */
+.booking__panel {
+  background: var(--surface-1);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 24px;
+}
+
+.service-option {
+  border-radius: 16px;
+  transition: background 0.2s ease, transform 0.16s var(--spring);
+}
+
+.service-option:active {
+  transform: scale(0.99);
+}
+
+.service-option__icon {
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.day-btn,
+.slot,
+.input-wrap,
+.panel-mini,
+.slot-summary,
+.success__code,
+.success__ticket,
+.success__referral {
+  background: var(--surface-2);
+  border-color: rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+}
+
+.day-btn:active:not(:disabled),
+.slot:active {
+  transform: scale(0.95);
+}
+
+/* Sidebar Wallet con profundidad satinada y controles >= 44px */
+.menu--wallet {
+  background: rgba(16, 16, 18, 0.94);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.menu__sub-btn {
+  height: 44px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  transition: background 0.2s ease, transform 0.16s var(--spring);
+}
+
+.menu__sub-btn:active {
+  transform: scale(0.97);
+}
+
+.menu__perks {
+  background: var(--surface-2);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+}
+
+.menu__perk-icon {
+  background: rgba(255, 255, 255, 0.09);
+  border-radius: 11px;
+}
+
+/* Tarjeta 3D acabado titanio satinado */
+.vcard__face {
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 26px 56px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.vcard__face--front {
+  background: linear-gradient(150deg, #2c2c30 0%, #1c1c1e 48%, #0e0e10 100%);
+}
+
+.vcard__face--back {
+  background: linear-gradient(150deg, #26262a 0%, #18181b 52%, #0c0c0e 100%);
+}
+
+/* Barra inferior flotante tipo cápsula Liquid Glass + Bottom Sheet en móvil */
+@media (max-width: 900px) {
+  .bottom-nav {
+    left: 16px;
+    right: 16px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    padding: 5px;
+    gap: 2px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(28, 28, 30, 0.76);
+    box-shadow:
+      0 14px 36px rgba(0, 0, 0, 0.62),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+  }
+
+  .bottom-nav__item {
+    min-height: 48px;
+    border-radius: 999px;
+    gap: 2px;
+    font-size: 10px;
+    font-weight: 600;
+    color: rgba(235, 235, 245, 0.56);
+    transition: background 0.25s var(--spring), color 0.18s ease, transform 0.16s var(--spring);
+  }
+
+  .bottom-nav__item:active {
+    transform: scale(0.94);
+  }
+
+  .bottom-nav__item.is-active,
+  .bottom-nav__item[aria-expanded="true"] {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+  }
+
+  .hero {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+
+  .footer {
+    padding-bottom: calc(116px + env(safe-area-inset-bottom));
+  }
+
+  /* Bottom Sheet nativo para «Mis citas» */
+  .client-modal__layout {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .client-modal__panel {
+    position: relative;
+    width: 100%;
+    height: auto;
+    max-height: 92dvh;
+    border-radius: 28px 28px 0 0;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-bottom: 0;
+    background: var(--surface-1);
+    animation: iosSheetUp 0.36s var(--spring) both;
+  }
+
+  .client-modal__panel::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 38px;
+    height: 4.5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.28);
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .client-modal__bar {
+    padding-top: 22px;
+  }
+
+  .client-tabs {
+    border-radius: 999px;
+    background: var(--surface-2);
+    padding: 4px;
+  }
+
+  .client-tab {
+    height: 40px;
+    border-radius: 999px;
+  }
+
+  .client-card {
+    background: var(--surface-2);
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .client-card.is-upcoming {
+    background: var(--surface-3);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+
+  .client-pill {
+    min-height: 36px;
+    padding: 0 13px;
+  }
+
+  .round-btn,
+  .round-btn--sm {
+    width: 42px;
+    height: 42px;
+  }
+}
+
+@keyframes iosSheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(36px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .client-modal__panel,
+  .num,
+  .btn--dark,
+  .bottom-nav__item,
+  .price-filters .category-chip,
+  .service-option,
+  .day-btn,
+  .slot,
+  .menu__sub-btn {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* =========================================================
+   Refinamiento de «Elige tu corte» y «Tus datos» (DNI guardado)
+   ========================================================= */
+.booking__who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  background: var(--surface-1);
+}
+
+.booking__who-text {
+  flex: 1 1 auto;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.booking__who-name {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.booking__who .mini-btn {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(245, 245, 247, 0.88);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  flex-shrink: 0;
+}
+
+.booking__title {
+  font-size: clamp(1.9rem, 7vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.06;
+}
+
+.booking__sub {
+  margin-top: 4px;
+  color: var(--label-secondary);
+  font-size: 13px;
+}
+
+.booking__avatar {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.saved-dni-chip {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.saved-dni-chip[hidden] {
+  display: none;
+}
+
+.saved-dni-chip .icon {
+  width: 20px;
+  height: 20px;
+  color: rgba(255, 255, 255, 0.72);
+  flex-shrink: 0;
+}
+
+.saved-dni-chip__info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.saved-dni-chip__info strong {
+  color: #ffffff;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.saved-dni-chip__info small {
+  color: var(--label-secondary);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.saved-dni-chip__edit {
+  border: 0;
+  background: transparent;
+  padding: 6px 4px;
+  color: rgba(245, 245, 247, 0.8);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.saved-dni-chip__edit:hover,
+.saved-dni-chip__edit:focus-visible {
+  color: #ffffff;
+  text-decoration-color: #ffffff;
+}
+
+@media (max-width: 900px) {
+  .booking__left {
+    padding: 16px 16px calc(28px + env(safe-area-inset-bottom));
+    gap: 14px;
+  }
+
+  .booking__panel {
+    padding: 14px;
+    border-radius: 22px;
+  }
+
+  .booking__actions .btn--solid {
+    min-height: 48px;
+  }
+}
+
+/* =========================================================
+   Refinamiento de Paso 4 · Cita exitosa
+   ========================================================= */
+dialog.booking.is-success .booking__who {
+  display: none;
+}
+
+.success {
+  gap: 14px;
+}
+
+.success__badge {
+  width: 40px;
+  height: 40px;
+  background: #ffffff;
+  color: #000000;
+}
+
+.success__badge .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.success__headline {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.success__code {
+  padding: 10px 10px 10px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--surface-2);
+}
+
+.success__code > span {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--label-secondary);
+}
+
+.success__code strong {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+}
+
+.success__ticket {
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: var(--surface-2);
+  gap: 12px;
+}
+
+.success__rows .success__total {
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  padding-top: 12px;
+}
+
+.success__rows .success__total strong {
+  font-family: var(--body);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.success__actions {
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.success__actions .btn--solid {
+  border-radius: 999px;
+  min-height: 52px;
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #000000;
+  font-weight: 600;
+}
+
+.success__actions .btn--solid:hover:not(:disabled) {
+  background: #e5e5ea;
+  border-color: #e5e5ea;
+  color: #000000;
+}
+
+.success__actions .btn--solid .icon {
+  width: 20px;
+  height: 20px;
+  color: #000000;
+  flex-shrink: 0;
+}
+
+.success__actions .btn--ghost {
+  border-radius: 999px;
+  min-height: 48px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.success__actions .btn--ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.success__hint {
+  color: var(--label-secondary);
+  font-size: 11.5px;
+  text-align: center;
+}
+
+/* Input inline de últimos 4 dígitos en desbloqueo de tarjeta 3D */
+.vcard-unlock-pop__row {
+  gap: 6px;
+}
+
+.vcard-unlock-pop__last4 {
+  flex: 0 0 68px !important;
+  max-width: 68px;
+  text-align: center;
+  letter-spacing: 0.08em;
 }

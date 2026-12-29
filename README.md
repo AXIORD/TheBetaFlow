@@ -45,7 +45,7 @@ La web está publicada en **https://the-beta-flow.vercel.app/** y el panel priva
 - WhatsApp Business (**+51 902 165 829**) se usa solo como canal de entrada: el cliente escribe, recibe el mensaje de bienvenida y, al elegir agendar, se le envía la respuesta rápida `/agendar` con el enlace público `https://the-beta-flow.vercel.app/`.
 - La reserva y la confirmación ocurren en la web. La única salida a WhatsApp es el botón **«Listo · Enviar por WhatsApp»** de la pantalla **«Cita exitosa»**: abre el chat oficial (+51 902 165 829) con el mensaje y el código de la cita ya escritos para que el cliente los envíe. No hay botones de WhatsApp antes de confirmar.
 - Enlaces para WhatsApp: se usa la URL pública `https://the-beta-flow.vercel.app/`, que abre la página de inicio y espera a que el cliente pulse **«Agendar cita»**. Los enlaces antiguos con `?agendar=1` también abren el inicio (ya no abren la reserva automáticamente); `?barber=thiago` solo preselecciona al barbero en el inicio, sin abrir el modal.
-- Los textos para el mensaje de bienvenida, respuestas rápidas (`/agendar`, `/precios`, `/ubicacion`) y mensaje de ausencia están en [`whatsapp-mensajes.md`](whatsapp-mensajes.md).
+- Los textos para el mensaje de bienvenida, respuestas rápidas (`/agendar`, `/precios`, `/ubicacion`) y mensaje de ausencia están en [`docs/whatsapp-mensajes.md`](docs/whatsapp-mensajes.md).
 - El enlace de agenda dentro de WhatsApp debe ser una URL pública; `localhost` no funciona desde el celular del cliente.
 
 ## Disponibilidad, base de datos y panel de agenda
@@ -57,7 +57,7 @@ La web está publicada en **https://the-beta-flow.vercel.app/** y el panel priva
 - **Sin cruces de citas**: `create_booking` valida todo en el servidor, usa un bloqueo por barbero/fecha y una restricción `EXCLUDE` de PostgreSQL; si dos clientes intentan el mismo cupo, el segundo recibe `HORARIO_OCUPADO`, vuelve al paso de horario y ve los cupos actualizados.
 - **Privacidad**: las tablas `bookings` y `admins` tienen RLS; nadie con la publishable key puede leer teléfonos ni DNI. Solo un usuario autenticado que esté en `admins` puede ver y actualizar citas. El portal del cliente usa la función `get_client_bookings`, que solo devuelve las citas que coinciden exactamente con el DNI o código ingresado (sin exponer teléfonos).
 - **Nombre por DNI (API Codart)**: `api/dni.js` es una función serverless de Vercel que consulta `https://api-codart.cgrt.org/api/v1/consultas/reniec/dni/{dni}` usando la variable de entorno secreta `CODART_API_KEY`. Guarda el nombre en la tabla privada `dni_cache` (sin acceso para `anon`/`authenticated`) para no repetir consultas, valida el origen y aplica un límite básico de peticiones. El frontend solo llama a `/api/dni?dni=...` y nunca contiene la clave. Al crear la cita, el nombre se guarda en `bookings.customer_name`; el panel lo muestra y permite buscar por nombre.
-- **Panel privado** en `/agenda.html`: dashboard con **sidebar** (sticky en desktop, drawer en móvil), fondo negro uniforme en el dashboard (el login conserva el fondo dividido), un solo scroll de página sin scroll independiente por módulo y estructura de módulos fácil de ampliar (un botón `.side-link[data-tab]` + una sección `.tab-panel`). Login con Supabase Auth: la sesión se guarda en `localStorage` (se reconoce al recargar y en otras pestañas del mismo navegador), se refresca automáticamente cuando vence y, al recargar con sesión activa, se muestra una pantalla de carga en lugar del login; si falla la conexión se ofrece **Reintentar** sin borrar la sesión. El login incluye **«Recordar credenciales»** (guarda correo/DNI y contraseña en `localStorage` de ese navegador y los precarga al cerrar sesión o caducar; al desmarcarlo se borran) y un botón con ojo para **mostrar u ocultar la contraseña** (empieza siempre oculta). Incluye **paginación** en Citas (8 por página), Barberos (6), Servicios (6) y Descansos (6). Los listados son compactos y ordenados: el título del módulo aparece solo en la barra superior del panel y cada módulo inicia con una barra de acción (contador o selector + botón), sin títulos ni subtítulos duplicados; las tarjetas muestran solo lo esencial y agrupan estado y acciones en una fila. Módulos:
+- **Panel privado** en `/agenda.html`: dashboard con **sidebar** (sticky en desktop, drawer en móvil), fondo negro uniforme en el dashboard (el login conserva el fondo dividido), un solo scroll de página sin scroll independiente por módulo y estructura de módulos fácil de ampliar (un botón `.side-link[data-tab]` + una sección `.tab-panel`). Login con Supabase Auth: la sesión se guarda en `localStorage` (se reconoce al recargar y en otras pestañas del mismo navegador), se refresca automáticamente cuando vence y, al recargar con sesión activa, se muestra una pantalla de carga en lugar del login; si falla la conexión se ofrece **Reintentar** sin borrar la sesión. El login incluye **«Recordar correo o DNI»** (guarda únicamente el identificador en `localStorage` de ese navegador, nunca la contraseña; al desmarcarlo se borra) y un botón con ojo para **mostrar u ocultar la contraseña** (empieza siempre oculta). Incluye **paginación** en Citas (8 por página), Barberos (6), Servicios (6) y Descansos (6). Los listados son compactos y ordenados: el título del módulo aparece solo en la barra superior del panel y cada módulo inicia con una barra de acción (contador o selector + botón), sin títulos ni subtítulos duplicados; las tarjetas muestran solo lo esencial y agrupan estado y acciones en una fila. Módulos:
   - **Citas**: estadísticas (activas, hoy, próximas, ingresos estimados), filtros (Próximas, Hoy, Todas, Atendidas, Canceladas), búsqueda por nombre/código/celular/DNI/servicio y acciones para cancelar o reactivar citas. Cada tarjeta muestra el nombre del cliente obtenido por DNI. Cancelar libera el cupo; reactivar vuelve a validar que no se cruce con otra cita. Las citas confirmadas se pueden **marcar como atendidas** con confirmación en línea («¿Marcar esta cita como atendida? Sí, marcar / No»); al confirmar se llama al RPC `mark_booking_attended`, que guarda `status = 'attended'` y `attended_at`, libera el cupo y deja de contar como cita activa. El administrador puede marcar cualquier cita y cada barbero solo las suyas; una cita atendida ya no se puede cancelar ni modificar desde el panel. **Fidelidad por DNI:** cada cita marcada como atendida suma 1 al DNI del cliente; al llegar a 10 citas atendidas se genera un **corte gratis** (`get_loyalty_summary` / `get_loyalty_overview`). Si una cita con corte gratis se **cancela** (por el cliente o por el administrador), la cita queda cancelada pero la recompensa se devuelve automáticamente (`refund_loyalty_on_cancel`: borra el canje, restaura el precio normal del servicio y deja el corte gratis disponible para una nueva reserva). En el panel la tarjeta muestra «Fidelidad X/10» y, si hay recompensa, el botón **Corte gratis** con confirmación (RPC `redeem_loyalty_reward`), que deja la cita en S/ 0 y marca `is_reward`. En la web, al ingresar el DNI en el paso de datos se muestra el avance y si tiene un corte gratis disponible. **DNI ↔ teléfono:** la tabla `client_contacts` guarda un teléfono único por DNI (se llena con las reservas existentes). Al escribir el DNI en la reserva, el campo de celular se autocompleta con el número registrado (`get_client_phone`) y `create_booking` rechaza un teléfono distinto con `TELEFONO_NO_COINCIDE`. En el portal **Mis citas**, al consultar por DNI aparece la tarjeta de fidelidad y, si tiene recompensa, el botón **«Reclamar corte gratis»**, que abre la reserva filtrada en Cortes y aplica automáticamente el precio S/ 0 (`create_booking` con `p_use_reward = true` y registro en `loyalty_redemptions`). Canceladas y futuras no cuentan.
   - **Barberos y horarios**: formulario simplificado con nombre, especialidad opcional, foto y visibilidad. La foto se sube directamente desde el equipo a Supabase Storage (bucket público `barber-photos`, JPG/PNG/WebP hasta 5 MB); el campo visible es el botón **Subir imagen** con vista previa, no una URL. En el horario semanal se marca cada día que atiende y se elige `Desde` (apertura) y `Hasta` (cierre); los nuevos barberos inician con lunes a sábado de 09:00 a 22:00 y domingo libre. Los campos decorativos (rol, etiqueta, calificación, años de oficio) se quitaron del formulario; los datos existentes se conservan. Se exige al menos un barbero activo; desactivar un barbero lo oculta de la web pero conserva sus citas.
   - **Servicios y precios**: por barbero, formulario simplificado con nombre, categoría obligatoria, descripción opcional, duración (10–240 min), precio y visibilidad. Las categorías se eligen desde `service_categories` (inicialmente **Cortes**, **Combos**, **Barba y cejas** y **Color y estilo**). El listado tiene **filtros por categoría** con conteo (Todos, Cortes, Combos…) que se reinician al cambiar de barbero y se combinan con la paginación de 6 por página; cada tarjeta muestra su categoría. Los campos icono y etiqueta se quitaron del formulario; los servicios nuevos usan el icono de tijeras por defecto y los existentes conservan su icono/etiqueta. Se exige al menos un servicio activo por barbero; si un barbero nuevo aún no tiene servicios, la web muestra un aviso y no permite reservar con él hasta que agregues uno. Los 25 servicios existentes quedaron clasificados (11 Cortes, 8 Combos, 3 Barba y cejas, 3 Color y estilo).
@@ -68,8 +68,8 @@ La web está publicada en **https://the-beta-flow.vercel.app/** y el panel priva
     La cuadrícula de la web y `create_booking` excluyen esos horarios automáticamente; si hay citas confirmadas que coinciden, la tarjeta del descanso muestra un aviso para revisarlas en «Citas». El día libre semanal (ej. domingo) se configura desmarcando ese día en el horario del barbero. El descanso se puede quitar en cualquier momento y los cupos vuelven a estar disponibles.
   - Los cambios del catálogo se aplican a la web pública al recargarla.
 - **Roles y cuentas de barberos**:
-  - **Administrador** (`admin@gmail.com`): ve y gestiona todos los módulos.
-  - **Barbero**: cada barbero inicia sesión con su **DNI (8 dígitos) y su contraseña**. El login del panel acepta el correo del administrador o el DNI del barbero; la función pública `resolve_login_email()` traduce el DNI al correo interno de Supabase Auth. Los DNIs iniciales son `10000001` (Mateo), `10000002` (Thiago), `10000003` (Bruno), `10000004` (Diego) y `10000005` (Luca), con contraseña inicial `Barbero#2026`; ambos se pueden cambiar desde el formulario de barbero del administrador. Al entrar ven un dashboard reducido:
+  - **Administrador**: ve y gestiona todos los módulos (las credenciales se configuran en Supabase Auth y se entregan por separado).
+  - **Barbero**: cada barbero inicia sesión con su **DNI (8 dígitos) y su contraseña**. El login del panel acepta el correo del administrador o el DNI del barbero; la función pública `resolve_login_email()` traduce el DNI al correo interno de Supabase Auth. El DNI y la contraseña de cada barbero se configuran y rotan desde el formulario de barbero del administrador. Al entrar ven un dashboard reducido:
     - **Mis citas**: solo sus citas (RLS `bookings_barber_select`), sin botones de cancelar/reactivar; pueden marcar como atendidas únicamente sus propias citas confirmadas mediante `mark_booking_attended`.
     - **Mi horario**: ven un resumen de su semana y entran a una pantalla completa para editar únicamente su horario semanal mediante `barber_update_own_schedule`; no pueden desactivarse ni ocultarse de la web (no hay política de UPDATE sobre `barbers` para barberos y el RPC solo modifica `schedule`).
     - **Ocupado**: marcan rangos de horas o días como ocupados mediante `barber_blocks` (políticas RLS solo para su propio `barber_id`). El formulario abre por defecto «Por horas en un rango de fechas» y no muestra el selector de barbero.
@@ -82,34 +82,38 @@ La web está publicada en **https://the-beta-flow.vercel.app/** y el panel priva
   - Web pública: [https://the-beta-flow.vercel.app/](https://the-beta-flow.vercel.app/)
   - Panel privado: [https://the-beta-flow.vercel.app/agenda.html](https://the-beta-flow.vercel.app/agenda.html) (con `X-Robots-Tag: noindex, nofollow`)
   - Enlace para la respuesta rápida `/agendar` de WhatsApp: `https://the-beta-flow.vercel.app/`
-  - Proyecto Vercel: `the-beta-flow` (cuenta `carloscaychocasas`). Los documentos (`README.md`, `whatsapp-mensajes.md`), el esquema SQL y los archivos originales sin usar quedan fuera del despliegue mediante `.vercelignore`.
-  - Variables secretas en Vercel (entornos Production/Preview/Development): `CODART_API_KEY`, `SUPABASE_URL` y `SUPABASE_SECRET_KEY`, usadas solo por `api/dni.js`. La copia local de la clave está en `~/.config/thebetaflow/supabase.env` (fuera del proyecto).
-  - `vercel.json` agrega cabeceras de seguridad básicas (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
+  - Proyecto Vercel: `the-beta-flow` (cuenta `carloscaychocasas`). Los documentos (`README.md`, `docs/`), el esquema SQL, los tests, la configuración local de linting y los archivos originales (`assets/source/`) quedan fuera del despliegue mediante `.vercelignore`.
+  - Variables secretas en Vercel (entornos Production/Preview/Development): `CODART_API_KEY`, `SUPABASE_URL` y `SUPABASE_SECRET_KEY`, usadas solo por las funciones serverless `api/dni.js` y `api/barber-account.js`. La copia local de la clave está en `~/.config/thebetaflow/supabase.env` (fuera del proyecto).
+  - `vercel.json` agrega cabeceras de seguridad (`Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
   - Para publicar cambios: `vercel deploy --prod --yes` desde la carpeta del proyecto (ya vinculado con `vercel link`).
 
 ## Estructura
 
 ```
-index.html                  Marcado, iconos SVG, intro, inicio, tarifario y reserva
-agenda.html                 Panel privado: citas, barberos/horarios, servicios y descansos (/agenda.html)
-assets/css/styles.css       Estilos de la web, animaciones y responsive
-assets/css/agenda.css       Estilos del panel de agenda
-assets/js/app.js            Datos, agenda con Supabase, carrusel, tarifario y reserva
-assets/js/agenda.js         Login, citas, CRUD de barberos/horarios, servicios y descansos del panel
-api/dni.js                  Función serverless: consulta DNI a Codart con caché en Supabase
-api/barber-account.js       Función serverless: crea/actualiza el acceso Auth de un barbero (solo admin)
+index.html                    Marcado, iconos SVG, intro, inicio, tarifario y reserva
+agenda.html                   Panel privado: citas, barberos/horarios, servicios y descansos (/agenda.html)
+api/dni.js                    Función serverless: consulta DNI a Codart con caché en Supabase
+api/barber-account.js         Función serverless: crea/actualiza el acceso Auth de un barbero (solo admin)
+assets/css/styles.css         Estilos de la web, animaciones y responsive
+assets/css/agenda.css         Estilos del panel de agenda
+assets/js/app.js              Datos, agenda con Supabase, carrusel, tarifario y reserva
+assets/js/agenda-boot.js      Arranque rápido de sesión del panel (compatible con CSP estricta)
+assets/js/agenda.js           Login, citas, CRUD de barberos/horarios, servicios y descansos del panel
 assets/js/supabase-config.js  URL del proyecto y publishable key (públicas)
-supabase/schema.sql         Tablas (incl. dni_cache y descansos), RLS, Storage y funciones RPC
-vercel.json                 Cabeceras de seguridad del despliegue en Vercel
-.vercelignore              Archivos que no se suben a Vercel (docs, SQL, originales)
-whatsapp-mensajes.md        Textos de bienvenida, respuestas rápidas y flujo
-assets/fonts/               Saira (itálica condensada), Montserrat y Orbitron (WOFF2)
-assets/audio/click.mp3      Efecto de sonido para clics (archivo del cliente)
-assets/img/logo.png         Logo original procesado a PNG transparente blanco
-assets/img/grain.png        Textura de grano tileable generada para el fondo
-assets/img/barber-*.jpg     Retratos de los 5 barberos
-assets/img/favicon.svg      Favicon
-Barbershop_logo_white_and_black_aec1cbfd.jpg   Logo original del cliente (sin modificar)
+assets/fonts/                 Saira (itálica condensada), Montserrat y Orbitron (WOFF2)
+assets/audio/click.mp3        Efecto de sonido para clics (archivo del cliente)
+assets/img/logo.png           Logo original procesado a PNG transparente blanco
+assets/img/grain.png          Textura de grano tileable generada para el fondo
+assets/img/barber-*.jpg       Retratos de los 5 barberos
+assets/img/favicon.svg        Favicon
+assets/source/logo-original.jpg  Logo original del cliente (sin modificar, excluido del deploy)
+docs/whatsapp-mensajes.md     Textos de bienvenida, respuestas rápidas y flujo
+supabase/schema.sql           Tablas (incl. dni_cache y descansos), RLS, Storage y funciones RPC
+tests/                        Pruebas automatizadas de API serverless y reglas estáticas
+vercel.json                   Cabeceras de seguridad (CSP, HSTS, etc.) del despliegue en Vercel
+.vercelignore                 Archivos que no se suben a Vercel (docs, SQL, tests, originales)
+package.json                  Scripts locales (dev, check, lint, test, verify)
+eslint.config.mjs             Configuración de ESLint
 ```
 
 ## Créditos

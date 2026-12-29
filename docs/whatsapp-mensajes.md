@@ -83,7 +83,7 @@ Completa primero el perfil de negocio para que aparezcan las opciones. El mensaj
 
 1. El cliente escribe a WhatsApp y recibe el mensaje de bienvenida con el enlace directo para agendar y las opciones de servicios/ubicación.
 2. Si elige agendar, se envía la respuesta rápida `/agendar` con el enlace `https://the-beta-flow.vercel.app/`.
-3. El enlace abre la web y muestra la reserva directamente (barbero → servicio → día y hora → celular y DNI).
+3. El enlace abre la página de inicio; el cliente pulsa **«Agendar cita»** y completa la reserva (barbero → servicio → día y hora → celular y DNI).
 4. Al confirmar, la web muestra **«Cita exitosa»** con el resumen completo (código, barbero, servicio, día, hora y precio), copia el código automáticamente y muestra el botón **«Listo · Enviar por WhatsApp»**.
 5. Al pulsar **«Listo · Enviar por WhatsApp»** se abre el chat con el mensaje y el código de la cita ya escritos; el cliente solo pulsa enviar. Así tú recibes el código para tener constancia en WhatsApp.
 6. Un mismo DNI no puede reservar otra cita mientras la cita confirmada actual no haya terminado; cuando vence, puede volver a reservar. Los cupos de hoy anteriores a la hora real ya no se muestran.

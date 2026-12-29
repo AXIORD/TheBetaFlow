@@ -41,9 +41,17 @@
     filter: 'upcoming',
     search: '',
     busyId: null,
+    busyBarberId: null,
+    busyServiceId: null,
+    busyBlockId: null,
+    uploadingPhoto: false,
     confirmAttendId: null,
     confirmRewardId: null,
+    confirmReferralRewardId: null,
+    confirmBlockDeleteId: null,
+    editPhoneBookingId: null,
     loyalty: {},
+    referrals: {},
     tab: 'bookings',
     selectedServiceBarber: null,
     serviceCategory: 'all',
@@ -71,6 +79,18 @@
     btnLogout: $('#btnLogout'),
     adminEmail: $('#adminEmail'),
     btnRefresh: $('#btnRefresh'),
+    btnScanQr: $('#btnScanQr'),
+    qrScannerDialog: $('#qrScannerDialog'),
+    qrScannerClose: $('#qrScannerClose'),
+    qrScanViewport: $('#qrScanViewport'),
+    qrScanVideo: $('#qrScanVideo'),
+    qrScanCanvas: $('#qrScanCanvas'),
+    qrScanStatus: $('#qrScanStatus'),
+    qrScanResult: $('#qrScanResult'),
+    qrManualForm: $('#qrManualForm'),
+    qrManualInput: $('#qrManualInput'),
+    qrManualBtn: $('#qrManualBtn'),
+    qrScanAgain: $('#qrScanAgain'),
     statActive: $('#statActive'),
     statToday: $('#statToday'),
     statUpcoming: $('#statUpcoming'),
@@ -163,6 +183,9 @@
   };
 
   let toastTimer = 0;
+  let qrStream = null;
+  let qrScanTimer = 0;
+  let qrScanBusy = false;
 
   function escapeHtml(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, (char) => ({
@@ -220,6 +243,212 @@
     return (barber && barber.name) || BARBER_NAMES[id] || id || 'Barbero';
   }
 
+  function stopQrCamera() {
+    window.clearInterval(qrScanTimer);
+    qrScanTimer = 0;
+    if (qrStream) {
+      qrStream.getTracks().forEach((track) => track.stop());
+      qrStream = null;
+    }
+    if (els.qrScanVideo) els.qrScanVideo.srcObject = null;
+  }
+
+  function setQrStatus(message, isError = false) {
+    if (!els.qrScanStatus) return;
+    els.qrScanStatus.textContent = message;
+    els.qrScanStatus.classList.toggle('is-error', Boolean(isError));
+  }
+
+  function showQrResult(html) {
+    if (!els.qrScanResult) return;
+    els.qrScanResult.innerHTML = html;
+    els.qrScanResult.hidden = false;
+    if (els.qrScanAgain) els.qrScanAgain.hidden = false;
+    if (els.qrScanViewport) els.qrScanViewport.hidden = true;
+    if (els.qrManualForm) els.qrManualForm.hidden = true;
+  }
+
+  function resetQrScannerUI() {
+    if (els.qrScanResult) { els.qrScanResult.hidden = true; els.qrScanResult.innerHTML = ''; els.qrScanResult.classList.remove('is-reward'); }
+    if (els.qrScanAgain) els.qrScanAgain.hidden = true;
+    if (els.qrScanViewport) els.qrScanViewport.hidden = false;
+    if (els.qrManualForm) els.qrManualForm.hidden = false;
+    if (els.qrManualInput) els.qrManualInput.value = '';
+    setQrStatus('Apunta la cámara al QR de la tarjeta del cliente.');
+  }
+
+  async function processQrToken(rawValue) {
+    const token = String(rawValue || '').trim().toUpperCase();
+    if (!token || qrScanBusy) return;
+    qrScanBusy = true;
+    stopQrCamera();
+    if (els.qrManualBtn) els.qrManualBtn.disabled = true;
+    setQrStatus('Validando corte…');
+    try {
+      let response = await adminRequest('/rest/v1/rpc/scan_card_mark_attended', {
+        method: 'POST',
+        body: { p_token: token }
+      });
+
+      // Fallback si la BD aún no tiene scan_card_mark_attended: busca cita local por código BF- o QR de tarjeta.
+      if (!response.ok && (response.status === 404 || /PGRST202|Could not find the function/i.test(String((response.data && response.data.message) || '')))) {
+        const dniMatch = token.match(/^TBF-QR:([0-9]{8})$/);
+        const codeMatch = token.match(/^(BF-[A-Z0-9]{6})$/);
+        const target = state.bookings.find((b) => {
+          if (b.status !== 'confirmed') return false;
+          if (state.role === 'barber' && b.barber_id !== state.barberId) return false;
+          if (codeMatch) return b.code === codeMatch[1];
+          if (dniMatch) return b.customer_dni === dniMatch[1];
+          return false;
+        });
+        if (!target) {
+          setQrStatus('No se encontró una cita confirmada para este QR.', true);
+          startQrCamera();
+          return;
+        }
+        response = await adminRequest('/rest/v1/rpc/mark_booking_attended', {
+          method: 'POST',
+          body: { p_booking_id: target.id }
+        });
+        if (response.ok) {
+          response.data = Object.assign({}, response.data, {
+            service_name: target.service_name,
+            customer_name: target.customer_name || '',
+            customer_dni: target.customer_dni,
+            code: target.code
+          });
+        }
+      }
+
+      if (!response.ok) {
+        const detail = [response.data && response.data.message, response.data && response.data.details, response.data && response.data.hint]
+          .filter(Boolean).join(' ');
+        if (/SOLO_BARBERO/i.test(detail)) setQrStatus('Solo el barbero asignado puede validar cortes con QR.', true);
+        else if (/QR_NO_VALIDO/i.test(detail)) setQrStatus('QR no válido. Pide al cliente mostrar el QR de su tarjeta.', true);
+        else if (/SIN_CITA_CONFIRMADA/i.test(detail)) setQrStatus('Este cliente no tiene una cita confirmada asignada.', true);
+        else if (/CITA_YA_ATENDIDA/i.test(detail)) setQrStatus('Esa cita ya estaba marcada como atendida.', true);
+        else if (/SIN_PERMISO/i.test(detail)) setQrStatus('No tienes permiso para validar esta cita.', true);
+        else setQrStatus('No se pudo validar el QR. Intenta de nuevo.', true);
+        return;
+      }
+
+      const data = response.data || {};
+      const localBooking = state.bookings.find((b) => b.id === data.id || b.code === data.code);
+      if (localBooking) {
+        localBooking.status = 'attended';
+        localBooking.attended_at = data.attended_at || new Date().toISOString();
+      }
+      await fetchLoyalty();
+      render();
+      const loy = data.loyalty || state.loyalty[data.customer_dni] || null;
+      const ref = data.referral || state.referrals[data.customer_dni] || null;
+      const attended = loy ? Number(loy.attended_count) || 0 : 0;
+      const rewards = loy ? Number(loy.available_rewards) || 0 : 0;
+      const prog = rewards > 0 ? 9 : (attended % 9);
+
+      const refQual = ref ? Number(ref.qualified_count) || 0 : 0;
+      const refRewards = ref ? Number(ref.available_rewards) || 0 : 0;
+      const refProg = refRewards > 0 ? 3 : (refQual % 3);
+
+      const isFreeCut = Boolean((localBooking && localBooking.is_reward) || data.is_reward);
+      const isFreeShave = Boolean((localBooking && localBooking.is_referral_reward) || data.is_referral_reward);
+      const alerts = [];
+      if (isFreeCut) {
+        alerts.push('<div class="qr-alert qr-alert--free">NO COBRAR · 10º corte gratis canjeado</div>');
+      } else if (isFreeShave) {
+        alerts.push('<div class="qr-alert qr-alert--free">NO COBRAR · Afeitada gratis canjeada</div>');
+      }
+      if (rewards > 0) {
+        alerts.push(`<div class="qr-alert qr-alert--reward">★ 10º corte gratis disponible${rewards > 1 ? ` (×${rewards})` : ''}</div>`);
+      }
+      if (refRewards > 0) {
+        alerts.push(`<div class="qr-alert qr-alert--reward">★ Afeitada gratis disponible${refRewards > 1 ? ` (×${refRewards})` : ''}</div>`);
+      }
+
+      const cutText = loy ? (rewards > 0 ? '9/9 ✓' : `${prog}/9`) : '—';
+      const refText = ref ? (refRewards > 0 ? '3/3 ✓' : `${refProg}/3`) : '0/3';
+
+      if (els.qrScanResult) {
+        els.qrScanResult.classList.toggle('is-reward', alerts.length > 0);
+      }
+      showQrResult(`
+        <strong>✓ Corte realizado</strong>
+        <span>${escapeHtml(data.customer_name || 'Cliente')}${data.service_name ? ` · ${escapeHtml(data.service_name)}` : ''}</span>
+        <span class="qr-result-code">Código ${escapeHtml(data.code || '—')}</span>
+        ${alerts.join('')}
+        <div class="qr-metrics">
+          <div class="qr-metric${rewards > 0 ? ' is-done' : ''}"><small>Cortes</small><strong>${cutText}</strong></div>
+          <div class="qr-metric${refRewards > 0 ? ' is-done' : ''}"><small>Amigos</small><strong>${refText}</strong></div>
+        </div>
+      `);
+      setQrStatus(alerts.length > 0 ? '¡Atención! Este cliente tiene un premio.' : 'Corte validado correctamente.');
+      showToast(alerts.length > 0 ? 'Corte validado · ¡Premio disponible!' : 'Corte validado con QR.');
+    } catch (error) {
+      setQrStatus('Error de conexión al validar el QR.', true);
+    } finally {
+      qrScanBusy = false;
+      if (els.qrManualBtn) els.qrManualBtn.disabled = false;
+    }
+  }
+
+  function scanQrFrame() {
+    if (qrScanBusy || !els.qrScanVideo || !els.qrScanCanvas || !qrStream) return;
+    if (els.qrScanVideo.readyState < 2) return;
+    if (typeof jsQR !== 'function') return;
+    const width = els.qrScanVideo.videoWidth;
+    const height = els.qrScanVideo.videoHeight;
+    if (!width || !height) return;
+    els.qrScanCanvas.width = width;
+    els.qrScanCanvas.height = height;
+    const ctx = els.qrScanCanvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+    ctx.drawImage(els.qrScanVideo, 0, 0, width, height);
+    const image = ctx.getImageData(0, 0, width, height);
+    const decoded = jsQR(image.data, image.width, image.height, { inversionAttempts: 'dontInvert' });
+    if (decoded && decoded.data) {
+      processQrToken(decoded.data);
+    }
+  }
+
+  async function startQrCamera() {
+    stopQrCamera();
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      setQrStatus('Cámara no disponible aquí. Ingresa el código o DNI abajo.', true);
+      return;
+    }
+    try {
+      qrStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false
+      });
+      if (els.qrScanVideo) {
+        els.qrScanVideo.srcObject = qrStream;
+        await els.qrScanVideo.play().catch(() => {});
+      }
+      setQrStatus('Apunta la cámara al QR de la tarjeta del cliente.');
+      qrScanTimer = window.setInterval(scanQrFrame, 180);
+    } catch (error) {
+      setQrStatus('No se pudo abrir la cámara. Da permiso o usa el campo manual abajo.', true);
+    }
+  }
+
+  function openQrScanner() {
+    if (state.role !== 'barber' || !els.qrScannerDialog) return;
+    resetQrScannerUI();
+    if (!els.qrScannerDialog.open) {
+      if (typeof els.qrScannerDialog.showModal === 'function') els.qrScannerDialog.showModal();
+      else els.qrScannerDialog.setAttribute('open', '');
+    }
+    startQrCamera();
+  }
+
+  function closeQrScanner() {
+    stopQrCamera();
+    if (!els.qrScannerDialog || !els.qrScannerDialog.open) return;
+    if (typeof els.qrScannerDialog.close === 'function') els.qrScannerDialog.close();
+    else els.qrScannerDialog.removeAttribute('open');
+  }
+
   function showToast(message) {
     if (!els.toast) return;
     els.toast.textContent = message;
@@ -265,20 +494,36 @@
     try { window.sessionStorage.removeItem(SESSION_KEY); } catch (error) { /* sin persistencia */ }
   }
 
+  function isSafeMediaUrl(url) {
+    const value = String(url || '').trim();
+    if (!value) return false;
+    if (/^assets\/[a-z0-9/_.-]+$/i.test(value)) return true;
+    try {
+      const parsed = new URL(value, window.location.origin);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    } catch (error) {
+      return false;
+    }
+  }
+
   function loadRememberedCredentials() {
     try {
       const raw = window.localStorage.getItem(REMEMBER_KEY);
       const saved = raw ? JSON.parse(raw) : null;
-      if (!saved || typeof saved.identifier !== 'string' || typeof saved.password !== 'string') return null;
-      return saved;
+      if (!saved || typeof saved.identifier !== 'string' || !saved.identifier.trim()) return null;
+      if ('password' in saved) {
+        // Elimina contraseñas antiguas guardadas en texto plano.
+        window.localStorage.setItem(REMEMBER_KEY, JSON.stringify({ identifier: saved.identifier }));
+      }
+      return { identifier: saved.identifier };
     } catch (error) {
       return null;
     }
   }
 
-  function saveRememberedCredentials(identifier, password) {
+  function saveRememberedCredentials(identifier) {
     try {
-      window.localStorage.setItem(REMEMBER_KEY, JSON.stringify({ identifier, password }));
+      window.localStorage.setItem(REMEMBER_KEY, JSON.stringify({ identifier: String(identifier || '').trim() }));
     } catch (error) { /* sin persistencia */ }
   }
 
@@ -303,8 +548,8 @@
     if (els.rememberCredentials) els.rememberCredentials.checked = Boolean(saved);
     if (saved) {
       els.loginEmail.value = saved.identifier;
-      els.loginPassword.value = saved.password;
     }
+    els.loginPassword.value = '';
     setPasswordVisibility(false);
   }
 
@@ -393,21 +638,30 @@
 
   async function fetchBookings() {
     const filter = state.role === 'barber' && state.barberId ? `&barber_id=eq.${encodeURIComponent(state.barberId)}` : '';
-    const path = `/rest/v1/bookings?select=*${filter}&order=booking_date.asc,start_time.asc`;
+    const path = `/rest/v1/bookings?select=*${filter}&order=booking_date.desc,start_time.desc`;
     const response = await adminRequest(path);
     if (!response.ok || !Array.isArray(response.data)) throw new Error('No se pudieron cargar las citas');
     state.bookings = response.data;
   }
 
   async function fetchLoyalty() {
-    try {
-      const response = await adminRequest('/rest/v1/rpc/get_loyalty_overview', { method: 'POST', body: {} });
-      if (!response.ok || !Array.isArray(response.data)) { state.loyalty = {}; return; }
+    const [loyaltyRes, referralRes] = await Promise.all([
+      adminRequest('/rest/v1/rpc/get_loyalty_overview', { method: 'POST', body: {} }).catch(() => null),
+      adminRequest('/rest/v1/rpc/get_referral_overview', { method: 'POST', body: {} }).catch(() => null)
+    ]);
+    if (loyaltyRes && loyaltyRes.ok && Array.isArray(loyaltyRes.data)) {
       const map = {};
-      response.data.forEach((row) => { map[row.customer_dni] = row; });
+      loyaltyRes.data.forEach((row) => { map[row.customer_dni] = row; });
       state.loyalty = map;
-    } catch (error) {
+    } else {
       state.loyalty = {};
+    }
+    if (referralRes && referralRes.ok && Array.isArray(referralRes.data)) {
+      const rmap = {};
+      referralRes.data.forEach((row) => { rmap[row.customer_dni] = row; });
+      state.referrals = rmap;
+    } else {
+      state.referrals = {};
     }
   }
 
@@ -486,32 +740,15 @@
     const booking = state.bookings.find((item) => item.id === id);
     if (!booking) return;
     const nextStatus = booking.status === 'confirmed' ? 'cancelled' : 'confirmed';
+    const hadReward = Boolean(booking.is_reward || booking.is_referral_reward);
     state.busyId = id;
     render();
     try {
-      const response = await apiRequest(`/rest/v1/bookings?id=eq.${encodeURIComponent(id)}`, {
+      const response = await adminRequest(`/rest/v1/bookings?id=eq.${encodeURIComponent(id)}`, {
         method: 'PATCH',
-        token: state.session.access_token,
         headers: { Prefer: 'return=representation' },
         body: { status: nextStatus }
       });
-      if (response.status === 401) {
-        const refreshed = await refreshSession();
-        if (refreshed) {
-          const retry = await apiRequest(`/rest/v1/bookings?id=eq.${encodeURIComponent(id)}`, {
-            method: 'PATCH',
-            token: state.session.access_token,
-            headers: { Prefer: 'return=representation' },
-            body: { status: nextStatus }
-          });
-          if (retry.ok) {
-            applyStatus(id, nextStatus, retry.data);
-            return;
-          }
-          throw new Error('No se pudo actualizar');
-        }
-        throw new Error('Sesión expirada');
-      }
       if (!response.ok) {
         const detail = response.data && (response.data.message || response.data.details || response.data.hint) || '';
         if (/exclusion|overlap|bookings_no_overlap|conflict/i.test(detail) || response.status === 409) {
@@ -522,19 +759,44 @@
         return;
       }
       applyStatus(id, nextStatus, response.data);
+      if (hadReward || nextStatus === 'cancelled') {
+        await fetchLoyalty();
+      }
     } catch (error) {
-      showToast('No se pudo actualizar la cita. Revisa tu conexión.');
+      if (error && error.unauthorized) {
+        logout();
+        showLoginError('Tu sesión expiró. Ingresa nuevamente.');
+      } else {
+        showToast('No se pudo actualizar la cita. Revisa tu conexión.');
+      }
     } finally {
       state.busyId = null;
-      render();
+      if (state.session) render();
     }
   }
 
   function applyStatus(id, nextStatus, responseData) {
     const updated = Array.isArray(responseData) ? responseData[0] : null;
     const booking = state.bookings.find((item) => item.id === id);
-    if (booking) booking.status = (updated && updated.status) || nextStatus;
-    showToast(nextStatus === 'cancelled' ? 'Cita cancelada. El horario quedó libre.' : 'Cita reactivada correctamente.');
+    const refundedLoyalty = Boolean(booking && booking.is_reward && updated && !updated.is_reward && nextStatus === 'cancelled');
+    const refundedReferral = Boolean(booking && booking.is_referral_reward && updated && !updated.is_referral_reward && nextStatus === 'cancelled');
+    if (booking) {
+      booking.status = (updated && updated.status) || nextStatus;
+      if (updated) {
+        if (updated.price !== undefined) booking.price = updated.price;
+        if (updated.is_reward !== undefined) booking.is_reward = Boolean(updated.is_reward);
+        if (updated.is_referral_reward !== undefined) booking.is_referral_reward = Boolean(updated.is_referral_reward);
+        if (updated.updated_at !== undefined) booking.updated_at = updated.updated_at;
+        if (updated.attended_at !== undefined) booking.attended_at = updated.attended_at;
+      }
+    }
+    if (refundedLoyalty) {
+      showToast('Cita cancelada. El horario quedó libre y el corte gratis se devolvió al cliente.');
+    } else if (refundedReferral) {
+      showToast('Cita cancelada. El horario quedó libre y la afeitada gratis se devolvió al cliente.');
+    } else {
+      showToast(nextStatus === 'cancelled' ? 'Cita cancelada. El horario quedó libre.' : 'Cita reactivada correctamente.');
+    }
   }
 
   async function markBookingAttended(id) {
@@ -566,7 +828,7 @@
       if (summary && Number(summary.available_rewards) > 0) {
         showToast(`Cita marcada como atendida. ¡Corte gratis disponible (${summary.attended_count} citas)!`);
       } else if (summary) {
-        showToast(`Cita marcada como atendida. Fidelidad: ${summary.progress}/10.`);
+        showToast(`Cita marcada como atendida. Fidelidad: ${summary.progress}/9.`);
       } else {
         showToast('Cita marcada como atendida.');
       }
@@ -608,6 +870,84 @@
     } finally {
       state.busyId = null;
       render();
+    }
+  }
+
+  async function redeemReferralReward(id) {
+    if (state.busyId) return;
+    const booking = state.bookings.find((item) => item.id === id);
+    if (!booking || booking.status !== 'confirmed') return;
+    state.busyId = id;
+    render();
+    try {
+      const response = await adminRequest('/rest/v1/rpc/redeem_referral_reward', {
+        method: 'POST',
+        body: { p_booking_id: id }
+      });
+      if (!response.ok) {
+        const detail = [response.data && response.data.message, response.data && response.data.details, response.data && response.data.hint]
+          .filter(Boolean).join(' ');
+        if (/SIN_RECOMPENSA_REFERIDO/i.test(detail)) showToast('El cliente aún no tiene una afeitada gratis disponible.');
+        else if (/RECOMPENSA_REFERIDO_NO_APLICA/i.test(detail)) showToast('La afeitada gratis solo aplica a servicios de Barba y cejas.');
+        else if (/RECOMPENSA_YA_APLICADA/i.test(detail)) showToast('Esta cita ya tiene una recompensa aplicada.');
+        else if (/CITA_NO_ACTIVA/i.test(detail)) showToast('Solo las citas confirmadas pueden recibir la afeitada gratis.');
+        else showToast('No se pudo aplicar la afeitada gratis.');
+        return;
+      }
+      booking.price = 0;
+      booking.is_referral_reward = true;
+      state.confirmReferralRewardId = null;
+      await fetchLoyalty();
+      showToast('Afeitada gratis aplicada. Precio de la cita: S/ 0.');
+    } catch (error) {
+      showToast('No se pudo aplicar la afeitada gratis. Revisa tu conexión.');
+    } finally {
+      state.busyId = null;
+      render();
+    }
+  }
+
+  async function updateClientPhone(bookingId) {
+    if (state.role !== 'admin' || state.busyId) return;
+    const booking = state.bookings.find((item) => item.id === bookingId);
+    if (!booking) return;
+    const input = els.agendaList.querySelector(`[data-phone-input="${CSS.escape(bookingId)}"]`);
+    const digits = String((input && input.value) || '').replace(/\D/g, '');
+    if (!/^9[0-9]{8}$/.test(digits)) {
+      showToast('El celular debe tener 9 dígitos y empezar con 9.');
+      if (input) input.focus();
+      return;
+    }
+    state.busyId = bookingId;
+    render();
+    try {
+      const response = await adminRequest('/rest/v1/rpc/admin_update_client_phone', {
+        method: 'POST',
+        body: { p_dni: booking.customer_dni, p_phone: digits }
+      });
+      if (!response.ok) {
+        const detail = [response.data && response.data.message, response.data && response.data.details, response.data && response.data.hint]
+          .filter(Boolean).join(' ');
+        if (/SIN_PERMISO/i.test(detail)) showToast('Solo el administrador puede actualizar el celular.');
+        else if (/TELEFONO_INVALIDO/i.test(detail)) showToast('El celular debe tener 9 dígitos y empezar con 9.');
+        else showToast('No se pudo actualizar el celular. Intenta nuevamente.');
+        return;
+      }
+      state.bookings.forEach((item) => {
+        if (item.customer_dni === booking.customer_dni) item.customer_phone = digits;
+      });
+      state.editPhoneBookingId = null;
+      showToast(`Celular actualizado para DNI ${booking.customer_dni}.`);
+    } catch (error) {
+      if (error && error.unauthorized) {
+        logout();
+        showLoginError('Tu sesión expiró. Ingresa nuevamente.');
+      } else {
+        showToast('No se pudo actualizar el celular. Revisa tu conexión.');
+      }
+    } finally {
+      state.busyId = null;
+      if (state.session) render();
     }
   }
 
@@ -699,9 +1039,15 @@
     const id = escapeHtml(booking.id);
     const loyalty = state.loyalty[booking.customer_dni] || null;
     const availableRewards = loyalty ? Number(loyalty.available_rewards) || 0 : 0;
-    const hasReward = isAdmin && booking.status === 'confirmed' && !booking.is_reward && availableRewards > 0;
+    const referral = state.referrals[booking.customer_dni] || null;
+    const availableRefRewards = referral ? Number(referral.available_rewards) || 0 : 0;
+    const anyRewardApplied = Boolean(booking.is_reward || booking.is_referral_reward);
+    const hasReward = isAdmin && booking.status === 'confirmed' && !anyRewardApplied && availableRewards > 0;
+    const hasRefReward = isAdmin && booking.status === 'confirmed' && !anyRewardApplied && availableRefRewards > 0;
     const confirmingReward = hasReward && state.confirmRewardId === booking.id;
-    const confirmingAny = confirming || confirmingReward;
+    const confirmingRefReward = hasRefReward && state.confirmReferralRewardId === booking.id;
+    const editingPhone = isAdmin && state.editPhoneBookingId === booking.id;
+    const confirmingAny = confirming || confirmingReward || confirmingRefReward || editingPhone;
     let sideActions = '';
     if (booking.status === 'confirmed' && !confirmingAny) {
       if (canAttend) {
@@ -710,16 +1056,30 @@
       if (hasReward) {
         sideActions += `<button type="button" class="agenda-btn agenda-btn--outline booking-card__action" data-action="reward-ask" data-id="${id}" ${busy ? 'disabled' : ''}>Corte gratis</button>`;
       }
+      if (hasRefReward) {
+        sideActions += `<button type="button" class="agenda-btn agenda-btn--outline booking-card__action" data-action="ref-reward-ask" data-id="${id}" ${busy ? 'disabled' : ''}>Afeitada gratis</button>`;
+      }
       if (isAdmin) {
+        sideActions += `<button type="button" class="agenda-btn agenda-btn--outline booking-card__action" data-action="phone-ask" data-id="${id}" ${busy ? 'disabled' : ''}>Editar cel.</button>`;
         sideActions += `<button type="button" class="agenda-btn agenda-btn--danger booking-card__action" data-action="toggle" data-id="${id}" ${busy ? 'disabled' : ''}>${busy ? 'Guardando…' : 'Cancelar'}</button>`;
       }
-    } else if (cancelled && isAdmin) {
+    } else if (cancelled && isAdmin && !confirmingAny) {
       sideActions += `<button type="button" class="agenda-btn agenda-btn--outline booking-card__action" data-action="toggle" data-id="${id}" ${busy ? 'disabled' : ''}>${busy ? 'Guardando…' : 'Reactivar'}</button>`;
     }
     const loyaltyMeta = loyalty
-      ? `<span class="loyalty-line">Fidelidad ${Number(loyalty.progress) || 0}/10${availableRewards > 0 ? ` · ${availableRewards} corte${availableRewards === 1 ? '' : 's'} gratis` : ''}</span>`
+      ? `<span class="loyalty-line">Fidelidad ${Number(loyalty.progress) || 0}/9${availableRewards > 0 ? ` · ${availableRewards} corte${availableRewards === 1 ? '' : 's'} gratis` : ''}</span>`
       : '';
-    const rewardApplied = booking.is_reward ? '<span class="loyalty-reward">Corte gratis aplicado</span>' : '';
+    const refMeta = referral && (Number(referral.qualified_count) > 0 || Number(referral.pending_count) > 0 || availableRefRewards > 0)
+      ? `<span class="loyalty-line">Referidos ${Number(referral.progress) || 0}/3${Number(referral.pending_count) > 0 ? ` · ${Number(referral.pending_count)} pend.` : ''}${availableRefRewards > 0 ? ` · ${availableRefRewards} afeitada${availableRefRewards === 1 ? '' : 's'} gratis` : ''}</span>`
+      : '';
+    const rewardApplied = booking.is_reward
+      ? '<span class="loyalty-reward">Corte gratis aplicado</span>'
+      : booking.is_referral_reward
+        ? '<span class="loyalty-reward">Afeitada gratis (referidos)</span>'
+        : '';
+    const refOriginMeta = booking.referral_code_used
+      ? `<span class="loyalty-line">Referido por ${escapeHtml(booking.referral_code_used)}</span>`
+      : '';
     const confirmRow = confirming ? `
       <div class="booking-card__confirm" role="group" aria-label="Confirmar cita como atendida">
         <span>¿Marcar esta cita como atendida?</span>
@@ -734,6 +1094,25 @@
         <div class="booking-card__confirm-actions">
           <button type="button" class="agenda-btn agenda-btn--light booking-card__action" data-action="reward-confirm" data-id="${id}" ${busy ? 'disabled' : ''}>${busy ? 'Aplicando…' : 'Sí, aplicar'}</button>
           <button type="button" class="agenda-btn agenda-btn--outline booking-card__action" data-action="reward-dismiss" data-id="${id}" ${busy ? 'disabled' : ''}>No</button>
+        </div>
+      </div>
+    ` : confirmingRefReward ? `
+      <div class="booking-card__confirm" role="group" aria-label="Confirmar afeitada gratis">
+        <span>¿Aplicar afeitada gratis (3 amigos) a esta cita?</span>
+        <div class="booking-card__confirm-actions">
+          <button type="button" class="agenda-btn agenda-btn--light booking-card__action" data-action="ref-reward-confirm" data-id="${id}" ${busy ? 'disabled' : ''}>${busy ? 'Aplicando…' : 'Sí, aplicar'}</button>
+          <button type="button" class="agenda-btn agenda-btn--outline booking-card__action" data-action="ref-reward-dismiss" data-id="${id}" ${busy ? 'disabled' : ''}>No</button>
+        </div>
+      </div>
+    ` : editingPhone ? `
+      <div class="booking-card__confirm" role="group" aria-label="Actualizar celular del cliente">
+        <label class="phone-edit-field" for="phone-edit-${id}">
+          <span>Nuevo celular para DNI ${escapeHtml(booking.customer_dni)}</span>
+          <input id="phone-edit-${id}" class="phone-edit-input" type="tel" inputmode="numeric" maxlength="9" data-phone-input="${id}" value="${escapeHtml(booking.customer_phone)}" placeholder="999888777" ${busy ? 'disabled' : ''}>
+        </label>
+        <div class="booking-card__confirm-actions">
+          <button type="button" class="agenda-btn agenda-btn--light booking-card__action" data-action="phone-save" data-id="${id}" ${busy ? 'disabled' : ''}>${busy ? 'Guardando…' : 'Guardar'}</button>
+          <button type="button" class="agenda-btn agenda-btn--outline booking-card__action" data-action="phone-dismiss" data-id="${id}" ${busy ? 'disabled' : ''}>Cancelar</button>
         </div>
       </div>
     ` : '';
@@ -752,6 +1131,8 @@
           <strong>Cel. ${escapeHtml(booking.customer_phone)}</strong>
           <span>DNI ${escapeHtml(booking.customer_dni)}</span>
           ${loyaltyMeta}
+          ${refMeta}
+          ${refOriginMeta}
           ${rewardApplied}
         </div>
         <div class="booking-card__side">
@@ -960,9 +1341,11 @@
       const servicesLabel = services.length
         ? `${activeServices} de ${services.length} servicio${services.length === 1 ? '' : 's'}`
         : 'Sin servicios';
+      const busyBarber = state.busyBarberId === barber.id;
+      const safePhoto = isSafeMediaUrl(barber.photo) ? barber.photo : 'assets/img/logo.png';
       return `
         <article class="admin-card admin-card--barber${barber.active ? '' : ' is-inactive'}" data-barber-card="${escapeHtml(barber.id)}">
-          <img class="admin-card__photo" src="${escapeHtml(barber.photo)}" alt="" loading="lazy">
+          <img class="admin-card__photo" src="${escapeHtml(safePhoto)}" alt="" loading="lazy">
           <div class="admin-card__main">
             <h3>${escapeHtml(barber.name)}</h3>
             ${subtitleMain ? `<p class="admin-card__sub" title="${escapeHtml(subtitleFull)}">${subtitlePrefix ? `<span class="admin-card__role">${escapeHtml(subtitlePrefix)}</span>` : ''}${escapeHtml(subtitleMain)}</p>` : ''}
@@ -974,8 +1357,8 @@
           <div class="admin-card__side">
             <span class="badge${barber.active ? '' : ' badge--cancelled'}">${barber.active ? 'Visible' : 'Oculto'}</span>
             <div class="admin-card__actions">
-              <button type="button" class="agenda-btn agenda-btn--outline" data-barber-action="edit" data-id="${escapeHtml(barber.id)}">Editar</button>
-              <button type="button" class="agenda-btn ${barber.active ? 'agenda-btn--danger' : 'agenda-btn--outline'}" data-barber-action="toggle" data-id="${escapeHtml(barber.id)}">${barber.active ? 'Desactivar' : 'Activar'}</button>
+              <button type="button" class="agenda-btn agenda-btn--outline" data-barber-action="edit" data-id="${escapeHtml(barber.id)}" ${busyBarber ? 'disabled' : ''}>Editar</button>
+              <button type="button" class="agenda-btn ${barber.active ? 'agenda-btn--danger' : 'agenda-btn--outline'}" data-barber-action="toggle" data-id="${escapeHtml(barber.id)}" ${busyBarber ? 'disabled' : ''}>${busyBarber ? 'Guardando…' : (barber.active ? 'Desactivar' : 'Activar')}</button>
             </div>
           </div>
         </article>
@@ -1074,8 +1457,14 @@
   }
 
   async function uploadBarberPhoto(file) {
-    if (!file) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    if (!file || state.uploadingPhoto) return;
+    const MIME_EXTENSIONS = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp'
+    };
+    const extension = MIME_EXTENSIONS[file.type];
+    if (!extension) {
       showBarberError('La foto debe ser JPG, PNG o WebP.');
       return;
     }
@@ -1084,19 +1473,25 @@
       return;
     }
     hideBarberError();
+    state.uploadingPhoto = true;
+    els.barberSave.disabled = true;
     els.photoUploadHint.textContent = 'Subiendo imagen…';
     try {
-      const extension = (file.name.split('.').pop() || 'jpg').toLowerCase().replace('jpeg', 'jpg');
       const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
-      const response = await fetch(`${SUPABASE_URL}/storage/v1/object/barber-photos/${path}`, {
+      const doUpload = (token) => fetch(`${SUPABASE_URL}/storage/v1/object/barber-photos/${path}`, {
         method: 'POST',
         headers: {
           apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${state.session.access_token}`,
+          Authorization: `Bearer ${token}`,
           'Content-Type': file.type
         },
         body: file
       });
+      let response = await doUpload(state.session.access_token);
+      if (response.status === 401) {
+        const refreshed = await refreshSession();
+        if (refreshed) response = await doUpload(state.session.access_token);
+      }
       if (!response.ok) throw new Error('upload');
       const publicUrl = `${SUPABASE_URL}/storage/v1/object/public/barber-photos/${path}`;
       els.barberPhotoUrl.value = publicUrl;
@@ -1104,8 +1499,10 @@
       els.photoUploadHint.textContent = 'Imagen subida ✓';
     } catch (error) {
       els.photoUploadHint.textContent = 'JPG, PNG o WebP · máx. 5 MB';
-      showBarberError('No se pudo subir la imagen. Revisa tu conexión o pega una URL de imagen.');
+      showBarberError('No se pudo subir la imagen. Revisa tu conexión e intenta nuevamente.');
     } finally {
+      state.uploadingPhoto = false;
+      els.barberSave.disabled = false;
       els.barberPhotoFile.value = '';
     }
   }
@@ -1137,6 +1534,7 @@
       if (code === 'PASSWORD_INVALIDA') throw new Error('La contraseña debe tener entre 6 y 72 caracteres.');
       if (code === 'SOLO_ADMIN' || response.status === 401 || response.status === 403) throw new Error('Tu sesión expiró o no tienes permisos de administrador.');
       if (code === 'DNI_NO_COINCIDE') throw new Error('El DNI no coincide con el guardado. Intenta guardar nuevamente.');
+      if (code === 'CORREO_YA_REGISTRADO') throw new Error('Ya existe una cuenta de acceso registrada para este identificador.');
       throw new Error('No se pudo guardar el acceso del barbero. Intenta nuevamente.');
     }
     return data;
@@ -1178,11 +1576,11 @@
     const dni = els.barberDni.value.replace(/\D/g, '').slice(0, 8);
     if (els.barberDni.value !== dni) els.barberDni.value = dni;
     const password = els.barberPassword.value;
+    if (state.uploadingPhoto) { showBarberError('Espera a que termine de subir la foto antes de guardar.'); return; }
     if (!name) { showBarberError('Ingresa el nombre del barbero.'); els.barberName.focus(); return; }
     if (!/^[0-9]{8}$/.test(dni)) { showBarberError('El DNI del barbero debe tener exactamente 8 dígitos.'); els.barberDni.focus(); return; }
     if (state.barbers.some((item) => item.dni === dni && item.id !== (state.editingBarberId || ''))) {
-      showBarberError('Ya existe otro barbero con ese DNI.'); els.barberDni.focus(); return;
-    }
+      showBarberError('Ya existe otro barbero con ese DNI.'); els.barberDni.focus(); return; }
     const editingId = state.editingBarberId;
     if (!editingId && !password) { showBarberError('Ingresa una contraseña de acceso para el nuevo barbero.'); els.barberPassword.focus(); return; }
     if (password && (password.length < 6 || password.length > 72)) { showBarberError('La contraseña debe tener entre 6 y 72 caracteres.'); els.barberPassword.focus(); return; }
@@ -1190,7 +1588,10 @@
     try { schedule = readScheduleFromForm(); } catch (error) { showBarberError(error.message); return; }
 
     const existing = editingId ? state.barbers.find((item) => item.id === editingId) : null;
-    const photo = els.barberPhotoUrl.value.trim() || (existing && existing.photo) || 'assets/img/logo.png';
+    const candidatePhoto = els.barberPhotoUrl.value.trim();
+    const photo = isSafeMediaUrl(candidatePhoto)
+      ? candidatePhoto
+      : ((existing && isSafeMediaUrl(existing.photo)) ? existing.photo : 'assets/img/logo.png');
     const payload = { name, specialty, dni, photo, schedule, active: els.barberActive.checked };
 
     els.barberSave.disabled = true;
@@ -1255,7 +1656,7 @@
   }
 
   async function toggleBarber(id) {
-    if (state.role !== 'admin') return;
+    if (state.role !== 'admin' || state.busyBarberId) return;
     const barber = state.barbers.find((item) => item.id === id);
     if (!barber) return;
     const next = !barber.active;
@@ -1263,13 +1664,14 @@
       showToast('Debe quedar al menos un barbero activo en la web.');
       return;
     }
+    state.busyBarberId = id;
+    renderBarbers();
     try {
       const response = await adminRequest(`/rest/v1/barbers?id=eq.${encodeURIComponent(id)}`, {
         method: 'PATCH', headers: { Prefer: 'return=representation' }, body: { active: next }
       });
       if (!response.ok) throw new Error('update');
       await fetchCatalog();
-      renderBarbers();
       populateServiceBarberSelect();
       renderServicesAdmin();
       populateBlockBarberSelect();
@@ -1277,6 +1679,9 @@
       showToast(next ? 'Barbero visible.' : 'Barbero oculto.');
     } catch (error) {
       showToast('No se pudo actualizar el barbero. Intenta nuevamente.');
+    } finally {
+      state.busyBarberId = null;
+      renderBarbers();
     }
   }
 
@@ -1382,6 +1787,7 @@
     const pageItems = list.slice((state.pages.services - 1) * state.pageSize.services, state.pages.services * state.pageSize.services);
     els.servicesList.innerHTML = pageItems.length ? pageItems.map((service) => {
       const categoryName = serviceCategoryName(service.category || 'cortes');
+      const busyService = state.busyServiceId === service.id;
       return `
         <article class="admin-card admin-card--service${service.active ? '' : ' is-inactive'}" data-service-card="${escapeHtml(service.id)}">
           <div class="admin-card__main">
@@ -1398,8 +1804,8 @@
           <div class="admin-card__side">
             <span class="badge${service.active ? '' : ' badge--cancelled'}">${service.active ? 'Activo' : 'Oculto'}</span>
             <div class="admin-card__actions">
-              <button type="button" class="agenda-btn agenda-btn--outline" data-service-action="edit" data-id="${escapeHtml(service.id)}">Editar</button>
-              <button type="button" class="agenda-btn ${service.active ? 'agenda-btn--danger' : 'agenda-btn--outline'}" data-service-action="toggle" data-id="${escapeHtml(service.id)}">${service.active ? 'Desactivar' : 'Activar'}</button>
+              <button type="button" class="agenda-btn agenda-btn--outline" data-service-action="edit" data-id="${escapeHtml(service.id)}" ${busyService ? 'disabled' : ''}>Editar</button>
+              <button type="button" class="agenda-btn ${service.active ? 'agenda-btn--danger' : 'agenda-btn--outline'}" data-service-action="toggle" data-id="${escapeHtml(service.id)}" ${busyService ? 'disabled' : ''}>${busyService ? 'Guardando…' : (service.active ? 'Desactivar' : 'Activar')}</button>
             </div>
           </div>
         </article>
@@ -1493,7 +1899,7 @@
   }
 
   async function toggleService(id) {
-    if (state.role !== 'admin') return;
+    if (state.role !== 'admin' || state.busyServiceId) return;
     const barberId = state.selectedServiceBarber;
     const service = state.services.find((item) => item.barber_id === barberId && item.id === id);
     if (!service) return;
@@ -1502,17 +1908,21 @@
       const remaining = state.services.filter((item) => item.barber_id === barberId && item.active && item.id !== id).length;
       if (!remaining) { showToast('El barbero debe conservar al menos un servicio activo.'); return; }
     }
+    state.busyServiceId = id;
+    renderServicesAdmin();
     try {
       const response = await adminRequest(`/rest/v1/services?barber_id=eq.${encodeURIComponent(barberId)}&id=eq.${encodeURIComponent(id)}`, {
         method: 'PATCH', headers: { Prefer: 'return=representation' }, body: { active: next }
       });
       if (!response.ok) throw new Error('update');
       await fetchCatalog();
-      renderServicesAdmin();
       renderBarbers();
       showToast(next ? 'Servicio activado nuevamente.' : 'Servicio oculto de la web.');
     } catch (error) {
       showToast('No se pudo actualizar el servicio. Intenta nuevamente.');
+    } finally {
+      state.busyServiceId = null;
+      renderServicesAdmin();
     }
   }
 
@@ -1593,8 +2003,20 @@
       const conflictText = conflicts
         ? `<p class="block-conflict">Coincide con ${conflicts} ${conflicts === 1 ? 'cita confirmada' : 'citas confirmadas'}.</p>`
         : '';
+      const blockId = escapeHtml(block.id);
+      const busyBlock = state.busyBlockId === block.id;
+      const confirmingDelete = state.confirmBlockDeleteId === block.id;
+      const confirmRow = confirmingDelete ? `
+        <div class="booking-card__confirm" role="group" aria-label="Confirmar eliminación de bloqueo">
+          <span>¿Quitar este ${isBarber ? 'bloqueo' : 'descanso'}?</span>
+          <div class="booking-card__confirm-actions">
+            <button type="button" class="agenda-btn agenda-btn--danger" data-block-action="confirm-delete" data-id="${blockId}" ${busyBlock ? 'disabled' : ''}>${busyBlock ? 'Quitando…' : 'Sí, quitar'}</button>
+            <button type="button" class="agenda-btn agenda-btn--outline" data-block-action="dismiss-delete" data-id="${blockId}" ${busyBlock ? 'disabled' : ''}>No</button>
+          </div>
+        </div>
+      ` : '';
       return `
-        <article class="admin-card admin-card--block${past ? ' is-inactive' : ''}" data-block-card="${escapeHtml(block.id)}">
+        <article class="admin-card admin-card--block${past ? ' is-inactive' : ''}" data-block-card="${blockId}">
           <div class="admin-card__main">
             <h3>${escapeHtml(title)}</h3>
             <p>${escapeHtml(hours)}</p>
@@ -1602,10 +2024,11 @@
           </div>
           <div class="admin-card__side">
             <span class="badge${past ? ' badge--cancelled' : ''}">${status}</span>
-            <div class="admin-card__actions">
-              <button type="button" class="agenda-btn agenda-btn--danger" data-block-action="delete" data-id="${escapeHtml(block.id)}">Quitar</button>
-            </div>
+            ${confirmingDelete ? '' : `<div class="admin-card__actions">
+              <button type="button" class="agenda-btn agenda-btn--danger" data-block-action="ask-delete" data-id="${blockId}" ${busyBlock ? 'disabled' : ''}>Quitar</button>
+            </div>`}
           </div>
+          ${confirmRow}
         </article>
       `;
     }).join('') : `
@@ -1710,16 +2133,22 @@
   }
 
   async function deleteBlock(id) {
+    if (!id || state.busyBlockId) return;
+    state.busyBlockId = id;
+    renderBlocks();
     try {
       const response = await adminRequest(`/rest/v1/barber_blocks?id=eq.${encodeURIComponent(id)}`, {
         method: 'DELETE', headers: { Prefer: 'return=representation' }
       });
       if (!response.ok) throw new Error('delete');
+      state.confirmBlockDeleteId = null;
       await fetchCatalog();
-      renderBlocks();
       showToast(state.role === 'barber' ? 'Bloqueo eliminado. Los cupos vuelven a estar disponibles.' : 'Descanso eliminado. Los cupos vuelven a estar disponibles.');
     } catch (error) {
       showToast('No se pudo quitar el descanso. Intenta nuevamente.');
+    } finally {
+      state.busyBlockId = null;
+      renderBlocks();
     }
   }
 
@@ -1762,6 +2191,8 @@
     els.sidebarAvatar.textContent = (displayName || 'A').trim().charAt(0).toUpperCase();
     els.adminEmail.textContent = isBarber ? `DNI ${state.dni || '—'}` : (state.email || (state.session && state.session.email) || '');
 
+    if (els.btnScanQr) els.btnScanQr.hidden = !isBarber;
+
     if (isBarber) {
       els.btnNewBlock.textContent = '+ Marcar ocupado';
       state.selectedBlockBarber = state.barberId;
@@ -1793,6 +2224,7 @@
   }
 
   function logout() {
+    closeQrScanner();
     clearSession();
     document.documentElement.classList.remove('has-session');
     setSidebarOpen(false);
@@ -1810,9 +2242,17 @@
     state.filter = 'upcoming';
     state.search = '';
     state.busyId = null;
+    state.busyBarberId = null;
+    state.busyServiceId = null;
+    state.busyBlockId = null;
+    state.uploadingPhoto = false;
     state.confirmAttendId = null;
     state.confirmRewardId = null;
+    state.confirmReferralRewardId = null;
+    state.confirmBlockDeleteId = null;
+    state.editPhoneBookingId = null;
     state.loyalty = {};
+    state.referrals = {};
     state.tab = 'bookings';
     state.selectedServiceBarber = null;
     state.serviceCategory = 'all';
@@ -1879,7 +2319,7 @@
       try {
         const session = await login(email, password);
         if (els.rememberCredentials && els.rememberCredentials.checked) {
-          saveRememberedCredentials(email, password);
+          saveRememberedCredentials(email);
         } else {
           clearRememberedCredentials();
         }
@@ -1900,6 +2340,28 @@
     });
 
     els.btnLogout.addEventListener('click', logout);
+    if (els.btnScanQr) els.btnScanQr.addEventListener('click', openQrScanner);
+    if (els.qrScannerClose) els.qrScannerClose.addEventListener('click', closeQrScanner);
+    if (els.qrScannerDialog) {
+      els.qrScannerDialog.addEventListener('click', (event) => {
+        if (event.target === els.qrScannerDialog) closeQrScanner();
+      });
+      els.qrScannerDialog.addEventListener('close', stopQrCamera);
+    }
+    if (els.qrScanAgain) {
+      els.qrScanAgain.addEventListener('click', () => {
+        resetQrScannerUI();
+        startQrCamera();
+      });
+    }
+    if (els.qrManualForm) {
+      els.qrManualForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const value = els.qrManualInput ? els.qrManualInput.value : '';
+        if (!value.trim()) return;
+        processQrToken(value);
+      });
+    }
     if (els.bootRetry) els.bootRetry.addEventListener('click', () => window.location.reload());
 
     els.btnRefresh.addEventListener('click', async () => {
@@ -1928,7 +2390,8 @@
         const page = Number(button.dataset.page);
         if (!Number.isFinite(page)) return;
         state.pages[key] = page;
-        if (key === 'bookings') { state.confirmAttendId = null; state.confirmRewardId = null; }
+        if (key === 'bookings') { state.confirmAttendId = null; state.confirmRewardId = null; state.editPhoneBookingId = null; }
+        if (key === 'blocks') { state.confirmBlockDeleteId = null; }
         renderFn();
       });
     });
@@ -1939,6 +2402,7 @@
         state.pages.bookings = 1;
         state.confirmAttendId = null;
         state.confirmRewardId = null;
+        state.editPhoneBookingId = null;
         els.filters.forEach((item) => {
           const active = item === button;
           item.classList.toggle('is-active', active);
@@ -1953,6 +2417,7 @@
       state.pages.bookings = 1;
       state.confirmAttendId = null;
       state.confirmRewardId = null;
+      state.editPhoneBookingId = null;
       render();
     });
 
@@ -1966,6 +2431,8 @@
       } else if (action === 'attend-ask') {
         state.confirmAttendId = bookingId;
         state.confirmRewardId = null;
+        state.confirmReferralRewardId = null;
+        state.editPhoneBookingId = null;
         render();
         const confirm = els.agendaList.querySelector('[data-action="attend-confirm"]');
         if (confirm) confirm.focus({ preventScroll: true });
@@ -1980,6 +2447,8 @@
       } else if (action === 'reward-ask') {
         state.confirmRewardId = bookingId;
         state.confirmAttendId = null;
+        state.confirmReferralRewardId = null;
+        state.editPhoneBookingId = null;
         render();
         const confirm = els.agendaList.querySelector('[data-action="reward-confirm"]');
         if (confirm) confirm.focus({ preventScroll: true });
@@ -1991,6 +2460,38 @@
         if (ask) ask.focus({ preventScroll: true });
       } else if (action === 'reward-confirm') {
         redeemLoyaltyReward(bookingId);
+      } else if (action === 'ref-reward-ask') {
+        state.confirmReferralRewardId = bookingId;
+        state.confirmAttendId = null;
+        state.confirmRewardId = null;
+        state.editPhoneBookingId = null;
+        render();
+        const confirm = els.agendaList.querySelector('[data-action="ref-reward-confirm"]');
+        if (confirm) confirm.focus({ preventScroll: true });
+      } else if (action === 'ref-reward-dismiss') {
+        state.confirmReferralRewardId = null;
+        render();
+        const ask = Array.from(els.agendaList.querySelectorAll('[data-action="ref-reward-ask"]'))
+          .find((item) => item.dataset.id === bookingId);
+        if (ask) ask.focus({ preventScroll: true });
+      } else if (action === 'ref-reward-confirm') {
+        redeemReferralReward(bookingId);
+      } else if (action === 'phone-ask') {
+        state.editPhoneBookingId = bookingId;
+        state.confirmAttendId = null;
+        state.confirmRewardId = null;
+        state.confirmReferralRewardId = null;
+        render();
+        const input = els.agendaList.querySelector(`[data-phone-input="${CSS.escape(bookingId)}"]`);
+        if (input) { input.focus({ preventScroll: true }); input.select(); }
+      } else if (action === 'phone-dismiss') {
+        state.editPhoneBookingId = null;
+        render();
+        const ask = Array.from(els.agendaList.querySelectorAll('[data-action="phone-ask"]'))
+          .find((item) => item.dataset.id === bookingId);
+        if (ask) ask.focus({ preventScroll: true });
+      } else if (action === 'phone-save') {
+        updateClientPhone(bookingId);
       }
     });
 
@@ -2018,10 +2519,6 @@
       const enabled = checkbox.checked;
       times.classList.toggle('is-off', !enabled);
       times.querySelectorAll('input').forEach((input) => { input.disabled = !enabled; });
-    });
-    els.barberPhotoUrl.addEventListener('input', () => {
-      const url = els.barberPhotoUrl.value.trim();
-      els.barberPhotoPreview.src = url || 'assets/img/logo.png';
     });
     els.barberPhotoPreview.addEventListener('error', () => {
       if (!els.barberPhotoPreview.src.endsWith('assets/img/logo.png')) els.barberPhotoPreview.src = 'assets/img/logo.png';
@@ -2065,6 +2562,7 @@
     els.blockBarberSelect.addEventListener('change', () => {
       state.selectedBlockBarber = els.blockBarberSelect.value;
       state.pages.blocks = 1;
+      state.confirmBlockDeleteId = null;
       closeBlockForm();
       renderBlocks();
     });
@@ -2074,9 +2572,24 @@
     els.blockType.addEventListener('change', syncBlockTypeUI);
     els.blockForm.addEventListener('submit', saveBlock);
     els.blocksList.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-block-action="delete"]');
-      if (!button) return;
-      deleteBlock(button.dataset.id);
+      const button = event.target.closest('[data-block-action]');
+      if (!button || button.disabled) return;
+      const action = button.dataset.blockAction;
+      const blockId = button.dataset.id;
+      if (action === 'ask-delete' || action === 'delete') {
+        state.confirmBlockDeleteId = blockId;
+        renderBlocks();
+        const confirmBtn = els.blocksList.querySelector('[data-block-action="confirm-delete"]');
+        if (confirmBtn) confirmBtn.focus({ preventScroll: true });
+      } else if (action === 'dismiss-delete') {
+        state.confirmBlockDeleteId = null;
+        renderBlocks();
+        const askBtn = Array.from(els.blocksList.querySelectorAll('[data-block-action="ask-delete"]'))
+          .find((item) => item.dataset.id === blockId);
+        if (askBtn) askBtn.focus({ preventScroll: true });
+      } else if (action === 'confirm-delete') {
+        deleteBlock(blockId);
+      }
     });
 
     /* Sidebar responsive */

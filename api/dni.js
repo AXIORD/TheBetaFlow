@@ -9,7 +9,7 @@ function setCors(req, res) {
   const origin = String(req.headers.origin || '');
   const isLocal = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
   const isProd = origin === 'https://the-beta-flow.vercel.app';
-  const isPreview = /^https:\/\/the-beta-flow[a-z0-9-]*\.vercel\.app$/.test(origin);
+  const isPreview = /^https:\/\/the-beta-flow-[a-z0-9-]+\.vercel\.app$/.test(origin);
   if (origin && !isLocal && !isProd && !isPreview) return false;
   if (origin) {
     res.setHeader('Access-Control-Allow-Origin', origin);
@@ -53,8 +53,7 @@ function extractName(payload) {
     data.nombre,
     [data.first_name, data.first_last_name, data.second_last_name].filter(Boolean).join(' '),
     [data.nombres, data.apellidos].filter(Boolean).join(' '),
-    [data.nombres, data.apellido_paterno, data.apellido_materno].filter(Boolean).join(' '),
-    [data.nombres, data.apellidos].filter(Boolean).join(' ')
+    [data.nombres, data.apellido_paterno, data.apellido_materno].filter(Boolean).join(' ')
   ];
   for (const candidate of candidates) {
     const name = cleanName(candidate);

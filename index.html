@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="The Beta Flow Barber Shop. Elige a tu barbero, revisa servicios, tiempos y precios, y agenda tu cita en línea.">
-  <meta name="theme-color" content="#2c2c2c">
+  <meta name="theme-color" content="#000000">
   <title>The Beta Flow · Barber Shop — Agenda tu cita</title>
 
   <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
@@ -54,6 +54,7 @@
     <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M12 7.5V9M12 11.25v1.5M12 15v1.5"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5.5-8 12-8 12S4 15.5 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM18 14h3M14 18v3"/></symbol>
   </svg>
 
   <!-- Intro: logo con animación liquid fill -->
@@ -88,45 +89,76 @@
         <img src="assets/img/logo.png" alt="The Beta Flow — Barber Shop" width="116" height="100">
       </a>
       <div class="topbar__actions">
-        <button type="button" class="client-access" id="openMyBookings" aria-haspopup="dialog" aria-controls="myBookingsDialog">
-          <svg class="icon" aria-hidden="true"><use href="#i-ticket"></use></svg>
+        <button type="button" class="client-access topbar__desktop-only" id="openMyBookings" aria-haspopup="dialog" aria-controls="myBookingsDialog">
+          <svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg>
           <span>Mis citas</span>
         </button>
         <button type="button" class="client-access client-access--refresh" id="refreshSite" aria-label="Actualizar datos de la web" title="Actualizar datos">
           <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
           <span class="client-access__label" id="refreshSiteLabel">Actualizar</span>
         </button>
-        <a class="client-access client-access--agenda" href="/agenda.html" aria-label="Panel de agenda (administrador)" title="Panel de agenda">
-          <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
-          <span class="client-access__label">Agenda</span>
-        </a>
-        <button type="button" class="round-btn menu-toggle" id="menuToggle" aria-label="Abrir menú" aria-expanded="false" aria-controls="siteMenu">
-          <span></span><span></span><span></span>
+        <button type="button" class="client-access topbar__desktop-only" id="menuToggle" aria-label="Abrir mi tarjeta" aria-expanded="false" aria-controls="siteMenu">
+          <svg class="icon" aria-hidden="true"><use href="#i-id"></use></svg>
+          <span>Mi tarjeta</span>
         </button>
       </div>
     </header>
 
-    <!-- Menú lateral -->
+    <!-- Panel lateral · Mi Tarjeta (Wallet limpio sin menú repetido) -->
     <div class="menu-scrim" id="menuScrim" aria-hidden="true"></div>
-    <aside class="menu" id="siteMenu" aria-hidden="true" aria-label="Menú lateral">
+    <aside class="menu menu--wallet" id="siteMenu" aria-hidden="true" aria-label="Mi tarjeta virtual">
       <header class="menu__bar">
         <img class="menu__logo" src="assets/img/logo.png" alt="The Beta Flow — Barber Shop" width="116" height="100">
-        <button type="button" class="round-btn" id="menuClose" aria-label="Cerrar menú">
+        <button type="button" class="round-btn" id="menuClose" aria-label="Cerrar tarjeta">
           <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
         </button>
       </header>
-      <nav class="menu__nav" aria-label="Menú principal">
-        <a class="menu__link" href="#inicio"><span>01</span><strong class="display">Inicio</strong><small>Elige a tu barbero</small></a>
-        <a class="menu__link" href="#tarifario"><span>02</span><strong class="display">Tarifario</strong><small>Servicios, tiempos y precios</small></a>
-        <a class="menu__link" href="#contacto"><span>03</span><strong class="display">Contacto</strong><small>Horario y ubicación</small></a>
-      </nav>
+      <div class="menu__body">
+        <div class="menu__wallet-head">
+          <h2 class="menu__wallet-title">Mi tarjeta</h2>
+          <p class="menu__wallet-sub">Muestra tu QR en tienda para sumar sellos.</p>
+        </div>
+        <div class="menu__card-stage" id="mi-tarjeta">
+          <div id="homeCardMount" class="member-card-mount"></div>
+        </div>
+        <p class="menu__card-hint" id="cardLockedHint">Toca el candado e ingresa tu DNI y los últimos 4 dígitos de tu celular.</p>
+        <div class="menu__card-actions" id="cardUnlockedActions" hidden>
+          <button type="button" class="menu__sub-btn" data-open-my-bookings>
+            <svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg>
+            <span>Ver mis citas</span>
+          </button>
+          <button type="button" class="menu__sub-btn" id="cardLockBtn">
+            <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
+            <span>Cambiar DNI</span>
+          </button>
+        </div>
+        <div class="menu__perks" aria-label="Beneficios de tu tarjeta">
+          <div class="menu__perk">
+            <span class="menu__perk-icon" aria-hidden="true"><svg class="icon"><use href="#i-scissors"></use></svg></span>
+            <div>
+              <strong>10º corte gratis</strong>
+              <small>Acumula 9 cortes atendidos con tu DNI.</small>
+            </div>
+          </div>
+          <div class="menu__perk">
+            <span class="menu__perk-icon" aria-hidden="true"><svg class="icon"><use href="#i-users"></use></svg></span>
+            <div>
+              <strong>Afeitada gratis</strong>
+              <small>Trae 3 amigos con tu link (voltea la tarjeta).</small>
+            </div>
+          </div>
+        </div>
+      </div>
       <footer class="menu__foot">
         <button type="button" class="btn btn--dark" id="menuBook"><span>Agendar cita</span><svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
-        <a class="menu__agenda" href="/agenda.html">
-          <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
-          <span>Agenda</span>
-        </a>
-        <button type="button" class="menu__sound" id="soundToggle" aria-pressed="true">Sonido: activado</button>
+        <div class="menu__foot-meta">
+          <a class="menu__quiet-link" href="/agenda.html">
+            <svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>
+            <span>Admin</span>
+          </a>
+          <span aria-hidden="true">·</span>
+          <button type="button" class="menu__quiet-link" id="soundToggle" aria-pressed="true">Sonido: activado</button>
+        </div>
         <p>Miraflores, Lima · Lun a Sáb</p>
       </footer>
     </aside>
@@ -194,6 +226,26 @@
         <p class="footer__copy">© <span id="year">2026</span> The Beta Flow · Barber Shop. Hecho con flow en Lima, Perú.</p>
       </div>
     </footer>
+
+    <!-- Barra inferior fija tipo app (solo móvil) -->
+    <nav class="bottom-nav" id="bottomNav" aria-label="Navegación principal móvil">
+      <a class="bottom-nav__item is-active" href="#inicio" data-nav="inicio">
+        <svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg>
+        <span>Barberos</span>
+      </a>
+      <a class="bottom-nav__item" href="#tarifario" data-nav="tarifario">
+        <svg class="icon" aria-hidden="true"><use href="#i-scissors"></use></svg>
+        <span>Precios</span>
+      </a>
+      <button type="button" class="bottom-nav__item" id="bottomNavCard" aria-controls="siteMenu" aria-expanded="false">
+        <svg class="icon" aria-hidden="true"><use href="#i-id"></use></svg>
+        <span>Tarjeta</span>
+      </button>
+      <button type="button" class="bottom-nav__item" data-open-my-bookings aria-haspopup="dialog" aria-controls="myBookingsDialog">
+        <svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg>
+        <span>Citas</span>
+      </button>
+    </nav>
   </div>
 
   <!-- Reserva a pantalla completa -->
@@ -221,6 +273,10 @@
         </div>
 
         <div class="booking__alert" id="bookingAlert" role="alert" hidden></div>
+        <div class="referral-banner" id="referralBanner" role="status" hidden>
+          <span id="referralBannerText">Vienes por recomendación de un amigo. Tu corte suma para su afeitada gratis.</span>
+          <button type="button" class="referral-banner__close" id="referralBannerClear" aria-label="Quitar código de referido">×</button>
+        </div>
 
         <div class="booking__panel" id="bookingPanel">
           <section class="wizard-step" data-step="1" id="step-1" aria-label="Tipos de corte y servicios">
@@ -252,7 +308,15 @@
               </div>
               <div class="field" id="fieldDni">
                 <label for="dni">Número de DNI</label>
-                <div class="input-wrap">
+                <div class="saved-dni-chip" id="savedDniChip" hidden>
+                  <svg class="icon" aria-hidden="true"><use href="#i-id"></use></svg>
+                  <div class="saved-dni-chip__info">
+                    <strong id="savedDniValue"></strong>
+                    <small id="savedDniName">DNI vinculado a tu cuenta</small>
+                  </div>
+                  <button type="button" class="saved-dni-chip__edit" id="savedDniEdit">Cambiar</button>
+                </div>
+                <div class="input-wrap" id="dniInputWrap">
                   <span class="input-prefix" aria-hidden="true"><svg class="icon"><use href="#i-id"></use></svg></span>
                   <input id="dni" name="dni" type="text" inputmode="numeric" autocomplete="off" placeholder="12345678" aria-describedby="dniHelp dniError" required>
                 </div>
@@ -262,6 +326,10 @@
                 <label class="reward-option" id="rewardOption" hidden>
                   <input type="checkbox" id="useReward">
                   <span><strong>Usar mi corte gratis</strong> en esta cita · Total S/ 0</span>
+                </label>
+                <label class="reward-option reward-option--referral" id="referralRewardOption" hidden>
+                  <input type="checkbox" id="useReferralReward">
+                  <span><strong>Usar mi afeitada gratis</strong> (3 amigos) · Total S/ 0</span>
                 </label>
                 <p class="field__error" id="dniError" role="alert" hidden></p>
               </div>
@@ -297,6 +365,15 @@
                 <div><small>Duración</small><strong id="successDuration">45 min</strong></div>
                 <div class="success__client"><small>Cliente</small><strong id="successName">—</strong></div>
                 <div class="success__total"><small>Total a pagar en tienda</small><strong id="successTotal">S/ 55</strong></div>
+              </div>
+            </div>
+            <div class="success__referral" id="successReferral" hidden>
+              <span class="success__referral-kicker">Gana una afeitada gratis</span>
+              <p>Comparte tu link con <strong>3 amigos</strong>. Cuando los 3 se atiendan, tu próxima afeitada o barba va por nuestra cuenta.</p>
+              <div class="success__referral-row">
+                <code id="successRefCode">TBF-XXXXXX</code>
+                <button type="button" class="copy-btn" id="copySuccessRef">Copiar link</button>
+                <a class="copy-btn copy-btn--wa" id="shareSuccessRef" href="https://wa.me/" target="_blank" rel="noopener noreferrer">WhatsApp</a>
               </div>
             </div>
             <div class="success__actions">
@@ -349,15 +426,20 @@
       <div class="client-modal__panel">
         <header class="client-modal__bar">
           <img class="client-modal__logo" src="assets/img/logo.png" alt="The Beta Flow — Barber Shop" width="86" height="74">
-          <p class="client-modal__tag">Tus reservas</p>
-          <button type="button" class="round-btn" id="myBookingsClose" aria-label="Cerrar mis citas">
-            <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
-          </button>
+          <p class="client-modal__tag" id="clientModalTag">Mis citas</p>
+          <div class="client-modal__bar-actions">
+            <button type="button" class="round-btn round-btn--sm" id="clientRefresh" aria-label="Actualizar citas" title="Actualizar citas" hidden>
+              <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
+            </button>
+            <button type="button" class="round-btn" id="myBookingsClose" aria-label="Cerrar mis citas">
+              <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+            </button>
+          </div>
         </header>
         <div class="client-modal__scroll">
           <section class="client-lookup" id="clientLookup" aria-label="Consultar mis citas">
             <h2 class="client-modal__title display" id="myBookingsTitle" tabindex="-1">Mis citas</h2>
-            <p class="client-modal__sub">Ingresa tu <strong>DNI</strong> (8 dígitos) o el <strong>código de tu cita</strong> (por ejemplo BF-ABC123) y podrás ver tus reservas. No necesitas contraseña.</p>
+            <p class="client-modal__sub">Ingresa tu <strong>DNI</strong> + los <strong>últimos 4 dígitos</strong> de tu celular, o tu código (BF-ABC123).</p>
             <form class="client-form" id="clientLookupForm" novalidate>
               <div class="client-field" id="clientLookupField">
                 <label for="lookupInput">DNI o código de cita</label>
@@ -365,8 +447,16 @@
                   <svg class="icon" aria-hidden="true"><use href="#i-id"></use></svg>
                   <input id="lookupInput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="12345678 o BF-ABC123" aria-describedby="lookupHelp lookupError">
                 </div>
-                <p class="client-help" id="lookupHelp">Solo tu DNI o el código que aparece al confirmar la cita.</p>
+                <p class="client-help" id="lookupHelp">Sin contraseña.</p>
                 <p class="client-error" id="lookupError" role="alert" hidden></p>
+              </div>
+              <div class="client-field" id="lookupLast4Field" hidden>
+                <label for="lookupLast4">Últimos 4 dígitos del celular</label>
+                <div class="client-input">
+                  <svg class="icon" aria-hidden="true"><use href="#i-phone"></use></svg>
+                  <input id="lookupLast4" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="Ej: 1234">
+                </div>
+                <p class="client-help">Los del número con el que hiciste tu reserva.</p>
               </div>
               <button type="submit" class="btn btn--solid btn--block client-submit" id="lookupBtn">
                 <span id="lookupBtnLabel">Ver mis citas</span>
@@ -375,31 +465,31 @@
             </form>
           </section>
           <section class="client-results" id="clientResults" hidden aria-labelledby="clientResultsTitle">
-            <div class="client-results__head">
-              <div>
-                <p class="client-modal__kicker" id="clientHello">Tus reservas</p>
-                <h2 class="client-modal__title display" id="clientResultsTitle" tabindex="-1">Tus citas</h2>
-                <p class="client-modal__sub" id="clientResultsSub"></p>
+            <div class="client-compact-head">
+              <h2 class="client-modal__title display" id="clientResultsTitle" tabindex="-1">Mis citas</h2>
+              <div class="client-session-bar">
+                <span id="clientResultsSub"></span>
+                <div class="client-session-actions">
+                  <button type="button" class="client-text-btn" id="clientSwitch">Cambiar</button>
+                  <span aria-hidden="true">·</span>
+                  <button type="button" class="client-text-btn" id="clientLogout">Salir</button>
+                </div>
               </div>
-              <div class="client-results__links">
-                <button type="button" class="client-pill client-pill--refresh" id="clientRefresh">
-                  <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
-                  <span id="clientRefreshLabel">Actualizar</span>
-                </button>
-                <button type="button" class="client-pill" id="clientSwitch">Cambiar DNI/código</button>
-                <button type="button" class="client-pill" id="clientLogout">Salir</button>
-              </div>
+            </div>
+            <div class="client-tabs" id="clientTabs" role="tablist" aria-label="Filtrar citas">
+              <button type="button" class="client-tab is-active" role="tab" data-client-tab="upcoming" aria-selected="true">Próximas <span id="clientCountUpcoming">0</span></button>
+              <button type="button" class="client-tab" role="tab" data-client-tab="history" aria-selected="false">Historial <span id="clientCountHistory">0</span></button>
             </div>
             <p class="client-notice" id="clientNotice" role="status" hidden></p>
-            <div class="client-loyalty" id="clientLoyalty" hidden></div>
             <div class="client-list" id="clientList" aria-live="polite"></div>
             <div class="client-empty" id="clientEmpty" hidden>
-              <strong>No encontramos citas</strong>
+              <strong id="clientEmptyTitle">Sin citas aquí</strong>
               <p id="clientEmptyText">Revisa que el DNI tenga 8 dígitos o que el código esté completo.</p>
             </div>
-            <div class="client-results__foot">
+            <div class="client-results__foot" id="clientResultsFoot">
+              <p class="client-active-note" id="clientActiveNote" hidden>Ya tienes una cita confirmada. Podrás agendar otra cuando termine o la canceles.</p>
               <button type="button" class="btn btn--solid btn--block" id="clientBookAnother">
-                <span>Agendar otra cita</span>
+                <span>Agendar cita</span>
                 <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
               </button>
             </div>
@@ -423,14 +513,14 @@
       </div>
       <div class="promo__content">
         <p class="promo__kicker">The Beta Flow · Beneficio exclusivo</p>
-        <h2 class="promo__title display" id="promoTitle" tabindex="-1">Tu corte <span>nº 11</span> es gratis</h2>
-        <p class="promo__text">Acumula <strong>10 citas atendidas</strong> con tu DNI y tu próximo corte va por nuestra cuenta.</p>
+        <h2 class="promo__title display" id="promoTitle" tabindex="-1">Tu corte <span>nº 10</span> es gratis</h2>
+        <p class="promo__text">Acumula <strong>9 citas atendidas</strong> con tu DNI y tu <strong>10º corte</strong> va por nuestra cuenta.</p>
         <div class="promo__steps" aria-label="Cómo funciona la promoción">
           <div><strong>01</strong><span>Reserva tu cita en línea.</span></div>
-          <div><strong>02</strong><span>Suma 1 sello por cada cita atendida.</span></div>
-          <div><strong>03</strong><span>Al llegar a 10, reclama tu corte gratis.</span></div>
+          <div><strong>02</strong><span>Suma 1 sello por cada corte atendido.</span></div>
+          <div><strong>03</strong><span>Al llegar a 9, el 10º corte es gratis.</span></div>
         </div>
-        <p class="promo__note">Válido para servicios de la categoría Cortes. Consulta tu avance en «Mis citas».</p>
+        <p class="promo__note">Válido para servicios de la categoría Cortes. Además, trae <strong>3 amigos</strong> con tu link y gana una <strong>afeitada gratis</strong>. Revisa tus tarjetas en «Mis citas».</p>
         <div class="promo__actions">
           <button type="button" class="btn btn--solid promo__cta" id="promoCta">
             <span>Quiero mi corte gratis</span>
@@ -442,6 +532,20 @@
     </div>
   </dialog>
 
+  <!-- Modal QR ampliado para escaneo rápido por el barbero -->
+  <dialog class="qr-dialog" id="qrZoomDialog" aria-labelledby="qrZoomTitle">
+    <div class="qr-dialog__card">
+      <button type="button" class="qr-dialog__close" id="qrZoomClose" aria-label="Cerrar QR">×</button>
+      <img class="qr-dialog__logo" src="assets/img/logo.png" alt="The Beta Flow" width="52" height="44">
+      <h2 class="qr-dialog__title" id="qrZoomTitle">Muestra este QR al barbero</h2>
+      <div class="qr-dialog__code" id="qrZoomCanvas" role="img" aria-label="Código QR de tu tarjeta"></div>
+      <strong class="qr-dialog__holder" id="qrZoomHolder"></strong>
+      <span class="qr-dialog__token" id="qrZoomToken"></span>
+    </div>
+  </dialog>
+
+  <script src="assets/js/vendor/gsap.min.js" defer></script>
+  <script src="assets/js/vendor/qrcode.js" defer></script>
   <script src="assets/js/supabase-config.js" defer></script>
   <script src="assets/js/app.js" defer></script>
 </body>

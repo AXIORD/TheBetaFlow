@@ -1,8 +1,12 @@
 README.md
-whatsapp-mensajes.md
+docs/
 supabase/
-Barbershop_logo_white_and_black_aec1cbfd.jpg
-dragon-studio-new-notification-3-398649.mp3
+assets/source/
+tests/
+node_modules/
+package.json
+package-lock.json
+eslint.config.mjs
 .vercel
 .vercelignore
 .env*

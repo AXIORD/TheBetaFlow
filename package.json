@@ -1,0 +1,22 @@
+{
+  "name": "the-beta-flow",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Beta Flow Barber Shop — landing, sistema de reservas y panel de agenda (static + Vercel API + Supabase)",
+  "scripts": {
+    "dev": "python3 -m http.server 4173",
+    "check": "node --check api/dni.js && node --check api/barber-account.js && node --check assets/js/agenda-boot.js && node --check assets/js/app.js && node --check assets/js/agenda.js && node --check assets/js/supabase-config.js",
+    "lint": "eslint .",
+    "test": "node --test tests/*.test.js",
+    "verify": "npm run check && npm run lint && npm test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "eslint": "^9.0.0",
+    "gsap": "^3.15.1",
+    "jsqr": "^1.4.0",
+    "qrcode-generator": "^2.0.4"
+  }
+}
