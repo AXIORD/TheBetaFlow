@@ -9054,3 +9054,48 @@ dialog.booking.is-success .booking__who {
   text-align: center;
   letter-spacing: 0.08em;
 }
+
+.qr-dialog__code[hidden],
+.qr-dialog__done[hidden] {
+  display: none;
+}
+
+.qr-dialog__done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 26px 18px;
+  margin: 8px 0 6px;
+  border-radius: 18px;
+  background: rgba(48, 209, 88, 0.14);
+  border: 1px solid rgba(48, 209, 88, 0.45);
+  color: #111113;
+  animation: fadeIn 0.25s ease both;
+}
+
+.qr-dialog__check {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #30d158;
+  color: #ffffff;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.qr-dialog__done strong {
+  font-size: 18px;
+  font-weight: 700;
+  color: #0b0b0b;
+}
+
+.qr-dialog__done small {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f5c31;
+}

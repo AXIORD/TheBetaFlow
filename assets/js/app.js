@@ -691,6 +691,7 @@
     setMenuToggleState(false);
     menuRegions.forEach((region) => { if (region) region.inert = false; });
     document.body.classList.remove('menu-open');
+    syncClientLivePolling();
     if (returnFocus) {
       const target = (menuToggleEl && menuToggleEl.offsetParent !== null) ? menuToggleEl : bottomNavCardEl;
       if (target) target.focus({ preventScroll: true });
@@ -704,6 +705,7 @@
     setMenuToggleState(true);
     menuRegions.forEach((region) => { if (region) region.inert = true; });
     document.body.classList.add('menu-open');
+    syncClientLivePolling();
     window.setTimeout(() => {
       if (!menuEl.classList.contains('is-open')) return;
       playCardEntrance(homeCardEls.mount);
@@ -1514,6 +1516,8 @@
   function openQrZoomModal({ token: overrideToken = '', holder: overrideHolder = '', label = '' } = {}) {
     const dialog = $('#qrZoomDialog');
     const target = $('#qrZoomCanvas');
+    const titleEl = $('#qrZoomTitle');
+    const doneEl = $('#qrZoomDone');
     const holder = $('#qrZoomHolder');
     const tokenEl = $('#qrZoomToken');
     if (!dialog || !target) return;
@@ -1521,13 +1525,18 @@
     if (!token) return;
     const svg = buildQrSvg(token);
     target.innerHTML = svg || `<span class="qr-dialog__fallback">${escapeHtml(token)}</span>`;
+    target.hidden = false;
+    if (titleEl) titleEl.textContent = 'Muestra este QR al barbero';
+    if (doneEl) { doneEl.hidden = true; doneEl.innerHTML = ''; }
     if (holder) holder.textContent = overrideHolder || shortHolderName(clientState.name);
     if (tokenEl) tokenEl.textContent = label || (token.startsWith('TBFQ-') ? token : 'QR de tarjeta');
+    qrConfirmedShown = false;
     if (!dialog.open) {
       if (typeof dialog.showModal === 'function') dialog.showModal();
       else dialog.setAttribute('open', '');
     }
     syncPageModalClass();
+    syncClientLivePolling();
   }
 
   function closeQrZoomModal() {
@@ -1536,6 +1545,7 @@
     if (typeof dialog.close === 'function') dialog.close();
     else dialog.removeAttribute('open');
     syncPageModalClass();
+    syncClientLivePolling();
   }
 
   function initQrZoomModal() {
@@ -1546,7 +1556,139 @@
     dialog.addEventListener('click', (event) => {
       if (event.target === dialog) closeQrZoomModal();
     });
-    dialog.addEventListener('close', syncPageModalClass);
+    dialog.addEventListener('close', () => {
+      syncPageModalClass();
+      syncClientLivePolling();
+    });
+  }
+
+  let livePollTimer = null;
+  let livePollBusy = false;
+  let livePollInterval = 0;
+  let qrConfirmedShown = false;
+
+  function stopClientLivePolling() {
+    if (livePollTimer) {
+      window.clearInterval(livePollTimer);
+      livePollTimer = null;
+      livePollInterval = 0;
+    }
+  }
+
+  function showQrScanConfirmed(loy) {
+    const dialog = $('#qrZoomDialog');
+    const target = $('#qrZoomCanvas');
+    const titleEl = $('#qrZoomTitle');
+    const doneEl = $('#qrZoomDone');
+    if (!dialog || !dialog.open || !doneEl) return;
+    qrConfirmedShown = true;
+    const attended = loy ? Number(loy.attended_count) || 0 : 0;
+    const rewards = loy ? Number(loy.available_rewards) || 0 : 0;
+    const prog = rewards > 0 ? 9 : (attended % 9);
+    const line = loy
+      ? (rewards > 0 ? '★ ¡10º corte gratis desbloqueado!' : `Sello registrado: ${prog}/9 cortes`)
+      : 'Tu corte quedó validado.';
+    if (target) target.hidden = true;
+    if (titleEl) titleEl.textContent = '¡Corte confirmado!';
+    doneEl.innerHTML = `<span class="qr-dialog__check" aria-hidden="true">✓</span><strong>Sello acreditado</strong><small>${escapeHtml(line)}</small>`;
+    doneEl.hidden = false;
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      try { navigator.vibrate([40, 30, 60]); } catch (error) { /* sin vibración */ }
+    }
+  }
+
+  async function pollClientLiveState() {
+    if (livePollBusy || document.visibilityState !== 'visible') return;
+    const saved = readClientSession();
+    const query = clientState.query || (saved && saved.query) || '';
+    const kind = clientState.query ? clientState.kind : ((saved && saved.kind) || 'dni');
+    const last4 = clientState.last4 || (saved && saved.last4) || '';
+    if (!query || (kind === 'dni' && !/^[0-9]{4}$/.test(String(last4)))) return;
+
+    livePollBusy = true;
+    try {
+      const prevAttended = clientState.loyaltySummary ? Number(clientState.loyaltySummary.attended_count) || 0 : 0;
+      const prevRewards = clientState.loyaltySummary ? Number(clientState.loyaltySummary.available_rewards) || 0 : 0;
+      const prevRefQual = clientState.referralSummary ? Number(clientState.referralSummary.qualified_count) || 0 : 0;
+      const prevStatusMap = new Map(clientState.bookings.map((b) => [b.code, b.status]));
+
+      const bookingsData = await rpcGetClientBookings(query, last4);
+      const nextBookings = Array.isArray(bookingsData) ? bookingsData : [];
+
+      let newlyAttended = false;
+      nextBookings.forEach((b) => {
+        if (b.status === 'attended' && prevStatusMap.get(b.code) === 'confirmed') newlyAttended = true;
+      });
+      const statusChanged = nextBookings.length !== clientState.bookings.length ||
+        nextBookings.some((b) => prevStatusMap.get(b.code) !== b.status);
+
+      let nextLoy = clientState.loyaltySummary;
+      let nextRef = clientState.referralSummary;
+      if (kind === 'dni') {
+        const [loyRes, refRes] = await Promise.all([
+          rpcWithOptionalLast4('/rest/v1/rpc/get_loyalty_summary', query, last4).catch(() => null),
+          rpcWithOptionalLast4('/rest/v1/rpc/get_referral_summary', query, last4).catch(() => null)
+        ]);
+        if (loyRes && !loyRes.locked) nextLoy = loyRes;
+        if (refRes && !refRes.locked) nextRef = refRes;
+      }
+
+      const nextAttended = nextLoy ? Number(nextLoy.attended_count) || 0 : 0;
+      const nextRewards = nextLoy ? Number(nextLoy.available_rewards) || 0 : 0;
+      const nextRefQual = nextRef ? Number(nextRef.qualified_count) || 0 : 0;
+      const loyaltyChanged = nextAttended !== prevAttended || nextRewards !== prevRewards || nextRefQual !== prevRefQual;
+
+      if (nextAttended > prevAttended) newlyAttended = true;
+
+      if (statusChanged || loyaltyChanged) {
+        clientState.bookings = nextBookings;
+        clientState.loyaltySummary = nextLoy;
+        clientState.referralSummary = nextRef;
+        renderClientVirtualCard();
+
+        if (clientEls.dialog && clientEls.dialog.open && !clientEls.results.hidden) {
+          if (newlyAttended) {
+            const hasUpcoming = decorateClientBookings(nextBookings).some((i) => i._upcoming);
+            if (!hasUpcoming) clientState.activeTab = 'history';
+            const prog = nextRewards > 0 ? 9 : (nextAttended % 9);
+            showClientNotice(
+              nextRewards > 0
+                ? '✓ ¡Corte confirmado! Tienes tu 10º corte gratis disponible.'
+                : `✓ ¡Corte confirmado! Sello actualizado: ${prog}/9 cortes.`,
+              'success'
+            );
+          }
+          renderClientList();
+        }
+
+        if (newlyAttended && !qrConfirmedShown) {
+          showQrScanConfirmed(nextLoy);
+        }
+      }
+    } catch (error) {
+      /* reintento silencioso en el próximo ciclo */
+    } finally {
+      livePollBusy = false;
+    }
+  }
+
+  function syncClientLivePolling() {
+    const qrDialog = $('#qrZoomDialog');
+    const qrOpen = Boolean(qrDialog && qrDialog.open && !qrConfirmedShown);
+    const bookingsOpen = Boolean(clientEls.dialog && clientEls.dialog.open);
+    const walletOpen = Boolean(menuEl && menuEl.classList.contains('is-open'));
+    const hasSession = Boolean(clientState.query || readClientSession());
+    const visible = document.visibilityState === 'visible';
+    const shouldPoll = visible && hasSession && (qrOpen || bookingsOpen || walletOpen);
+    if (!shouldPoll) {
+      stopClientLivePolling();
+      return;
+    }
+    const desired = qrOpen ? 2500 : 5000;
+    if (livePollTimer && livePollInterval === desired) return;
+    stopClientLivePolling();
+    livePollInterval = desired;
+    livePollTimer = window.setInterval(pollClientLiveState, desired);
   }
 
   function buildVirtualCardHtml({ locked = false } = {}) {
@@ -1923,6 +2065,7 @@
   }
 
   function lockVirtualCardEverywhere() {
+    stopClientLivePolling();
     clearClientSession();
     clientState.query = '';
     clientState.last4 = '';
@@ -2492,6 +2635,7 @@
     renderClientList();
     loadClientLoyalty(kind, query);
     if (focus) window.requestAnimationFrame(() => clientEls.resultsTitle.focus({ preventScroll: true }));
+    syncClientLivePolling();
   }
 
   async function cancelClientBooking(code) {
@@ -2626,6 +2770,7 @@
       else clientEls.dialog.setAttribute('open', '');
     }
     document.documentElement.classList.add('is-modal-open');
+    syncClientLivePolling();
     if (saved && saved.query) {
       showClientLookupView();
       clientEls.lookupInput.value = saved.query;
@@ -2645,6 +2790,7 @@
     if (typeof clientEls.dialog.close === 'function') clientEls.dialog.close();
     else clientEls.dialog.removeAttribute('open');
     syncPageModalClass();
+    syncClientLivePolling();
   }
 
   function initClientPortal() {
@@ -2745,7 +2891,9 @@
     });
     clientEls.dialog.addEventListener('close', () => {
       syncPageModalClass();
+      syncClientLivePolling();
     });
+    document.addEventListener('visibilitychange', syncClientLivePolling);
   }
 
 
