@@ -79,6 +79,12 @@ test('supabase/schema.sql enforces column grant restriction, DNI lock, midnight 
   assert.match(sql, /create table if not exists public\.card_tokens/i);
   assert.match(sql, /create or replace function public\.scan_card_mark_attended/i);
   assert.match(sql, /SOLO_BARBERO/);
+  assert.match(sql, /'is_reward',\s*v_booking\.is_reward/);
+  assert.match(sql, /'is_referral_reward',\s*v_booking\.is_referral_reward/);
+  assert.doesNotMatch(sql, /TBF-QR:/);
+  assert.doesNotMatch(sql, /v_raw\s*~\s*'\^\[0-9\]\{8\}\$'/);
+  const redeemCount = (sql.match(/create or replace function public\.redeem_loyalty_reward/gi) || []).length;
+  assert.equal(redeemCount, 1, 'redeem_loyalty_reward should be defined only once');
   assert.match(sql, /bookings_sync_referral_status/i);
   assert.match(sql, /v_attended \/ 9/);
   assert.doesNotMatch(sql, /grant select on table public\.loyalty_redemptions to authenticated;/i);
@@ -138,6 +144,20 @@ test('3D DNI virtual card with X-chains lock, QR code and barber scanner hooks e
   assert.match(agendaJs, /get_referral_overview/);
   assert.match(agendaJs, /redeem_referral_reward/);
   assert.match(agendaJs, /\/9/);
+  assert.doesNotMatch(appJs, /TBF-QR:/);
+  assert.doesNotMatch(agendaJs, /TBF-QR:/);
+  assert.ok(fs.existsSync(path.join(ROOT, 'assets/js/site-config.js')), 'site-config.js should exist');
+  assert.match(indexHtml, /assets\/js\/site-config\.js/);
+  assert.match(agendaHtml, /assets\/js\/site-config\.js/);
+  assert.match(agendaHtml, /id="btnCopyBarberLink"/);
+  assert.match(agendaHtml, /id="statAttended"/);
+  assert.match(agendaHtml, /id="statRevenueToday"/);
+  assert.match(agendaJs, /startAgendaLiveRefresh/);
+  assert.match(agendaJs, /booking-card__wa/);
+  assert.match(indexHtml, /id="btnAddCalendar"/);
+  assert.match(appJs, /downloadBookingIcs/);
+  assert.match(appJs, /data-client-action="calendar"/);
+  assert.doesNotMatch(appJs, /clientState\.items/);
 });
 
 test('duplicate audio file has been removed from root', () => {

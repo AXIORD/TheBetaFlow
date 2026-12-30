@@ -1100,6 +1100,7 @@
     successName: $('#successName'),
     successTotal: $('#successTotal'),
     btnMyBookings: $('#btnMyBookings'),
+    btnAddCalendar: $('#btnAddCalendar'),
     btnDone: $('#btnDone')
   };
   const stepPanels = $$('.wizard-step', els.panel);
@@ -1107,13 +1108,16 @@
   /* =========================================================
      DNI (nombre automático) + portal "Mis citas"
      ========================================================= */
+  const SITE_CFG = window.BETA_FLOW_SITE || {};
   const CLIENT_SESSION_KEY = 'thebetaflow.client.v1';
   const REFERRAL_STORAGE_KEY = 'thebetaflow.ref.v1';
   const REFERRAL_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-  const PUBLIC_SITE_URL = 'https://the-beta-flow.vercel.app';
+  const PUBLIC_SITE_URL = String(SITE_CFG.siteUrl || 'https://the-beta-flow.vercel.app').replace(/\/+$/, '');
+  const WHATSAPP_NUMBER = String(SITE_CFG.whatsappNumber || '51902165829').replace(/\D/g, '') || '51902165829';
+  const LOCATION_LABEL = String(SITE_CFG.locationLabel || 'Miraflores, Lima');
   const DNI_CACHE_KEY = 'thebetaflow.dni.cache.v1';
   const DNI_CACHE_TTL = 30 * 24 * 60 * 60 * 1000;
-  const DNI_API_FALLBACK = 'https://the-beta-flow.vercel.app';
+  const DNI_API_FALLBACK = PUBLIC_SITE_URL;
 
   function readActiveReferralCode() {
     try {
@@ -1506,11 +1510,16 @@
     }
   }
 
-  function getCardQrToken(dni, loyalty) {
+  function getCardQrToken(_dni, loyalty) {
     const token = loyalty && loyalty.qr_token ? String(loyalty.qr_token).trim().toUpperCase() : '';
     if (/^TBFQ-[A-Z0-9]{12}$/.test(token)) return token;
-    if (/^[0-9]{8}$/.test(String(dni || ''))) return `TBF-QR:${dni}`;
     return '';
+  }
+
+  function findUpcomingBookingCode() {
+    const items = decorateClientBookings(Array.isArray(clientState.bookings) ? clientState.bookings : []);
+    const upcoming = items.find((item) => item && item._upcoming && /^BF-[A-Z0-9]{6}$/.test(String(item.code || '')));
+    return upcoming ? String(upcoming.code) : '';
   }
 
   function openQrZoomModal({ token: overrideToken = '', holder: overrideHolder = '', label = '' } = {}) {
@@ -1521,7 +1530,7 @@
     const holder = $('#qrZoomHolder');
     const tokenEl = $('#qrZoomToken');
     if (!dialog || !target) return;
-    const token = overrideToken || getCardQrToken(clientState.cardDni, clientState.loyaltySummary);
+    const token = overrideToken || getCardQrToken(clientState.cardDni, clientState.loyaltySummary) || findUpcomingBookingCode();
     if (!token) return;
     const svg = buildQrSvg(token);
     target.innerHTML = svg || `<span class="qr-dialog__fallback">${escapeHtml(token)}</span>`;
@@ -1529,7 +1538,7 @@
     if (titleEl) titleEl.textContent = 'Muestra este QR al barbero';
     if (doneEl) { doneEl.hidden = true; doneEl.innerHTML = ''; }
     if (holder) holder.textContent = overrideHolder || shortHolderName(clientState.name);
-    if (tokenEl) tokenEl.textContent = label || (token.startsWith('TBFQ-') ? token : 'QR de tarjeta');
+    if (tokenEl) tokenEl.textContent = label || (token.startsWith('TBFQ-') ? token : `Cita ${token}`);
     qrConfirmedShown = false;
     if (!dialog.open) {
       if (typeof dialog.showModal === 'function') dialog.showModal();
@@ -2540,6 +2549,10 @@
             <svg class="icon" aria-hidden="true"><use href="#i-qr"></use></svg>
             <span>Mostrar QR</span>
           </button>
+          <button type="button" class="client-pill client-pill--calendar" data-client-action="calendar" data-code="${escapeHtml(item.code)}">
+            <svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg>
+            <span>Calendario</span>
+          </button>
           ${item._cancellable ? `<button type="button" class="client-pill client-pill--danger" data-client-action="ask" data-code="${escapeHtml(item.code)}">Cancelar</button>` : ''}
         </div>
       `;
@@ -2874,14 +2887,29 @@
       } else if (action === 'confirm') {
         cancelClientBooking(code);
       } else if (action === 'show-qr') {
-        const hasCardToken = clientState.cardDni && /^[0-9]{8}$/.test(clientState.cardDni);
-        if (hasCardToken) {
-          openQrZoomModal();
+        const cardToken = getCardQrToken(clientState.cardDni, clientState.loyaltySummary);
+        if (cardToken) {
+          openQrZoomModal({ token: cardToken });
         } else if (code) {
           openQrZoomModal({
             token: code,
             holder: shortHolderName(clientState.name || ''),
             label: `Cita ${code}`
+          });
+        }
+      } else if (action === 'calendar') {
+        const items = decorateClientBookings(Array.isArray(clientState.bookings) ? clientState.bookings : []);
+        const item = items.find((entry) => entry && entry.code === code);
+        if (item) {
+          downloadBookingIcs({
+            code: item.code,
+            date: item.booking_date,
+            time: item._start,
+            endTime: item._end,
+            serviceDuration: Number(item.duration_min) || 45,
+            serviceName: item.service_name || 'Cita',
+            barberName: item.barber_name || 'Barbero',
+            price: item.price
           });
         }
       }
@@ -3644,6 +3672,74 @@
 
   let copyResetTimer = 0;
 
+  function escapeIcsText(value) {
+    return String(value == null ? '' : value)
+      .replace(/\\/g, '\\\\')
+      .replace(/;/g, '\\;')
+      .replace(/,/g, '\\,')
+      .replace(/\r?\n/g, '\\n');
+  }
+
+  function toIcsUtc(dateKey, hhmm) {
+    const [year, month, day] = String(dateKey || '').split('-').map(Number);
+    const [hour, minute] = String(hhmm || '09:00').slice(0, 5).split(':').map(Number);
+    if (!year || !month || !day || Number.isNaN(hour) || Number.isNaN(minute)) return '';
+    // America/Lima is UTC-5 year-round (no DST)
+    const utc = new Date(Date.UTC(year, month - 1, day, hour + 5, minute, 0));
+    return `${utc.getUTCFullYear()}${pad2(utc.getUTCMonth() + 1)}${pad2(utc.getUTCDate())}T${pad2(utc.getUTCHours())}${pad2(utc.getUTCMinutes())}00Z`;
+  }
+
+  function addMinutesToIcsUtc(dateKey, hhmm, minutesToAdd) {
+    const [year, month, day] = String(dateKey || '').split('-').map(Number);
+    const [hour, minute] = String(hhmm || '09:00').slice(0, 5).split(':').map(Number);
+    if (!year || !month || !day || Number.isNaN(hour) || Number.isNaN(minute)) return '';
+    const utc = new Date(Date.UTC(year, month - 1, day, hour + 5, minute + (Number(minutesToAdd) || 45), 0));
+    return `${utc.getUTCFullYear()}${pad2(utc.getUTCMonth() + 1)}${pad2(utc.getUTCDate())}T${pad2(utc.getUTCHours())}${pad2(utc.getUTCMinutes())}00Z`;
+  }
+
+  function downloadBookingIcs(data) {
+    if (!data || !data.date || !data.time) return;
+    const dtStart = toIcsUtc(data.date, data.time);
+    const dtEnd = data.endTime
+      ? toIcsUtc(data.date, data.endTime)
+      : addMinutesToIcsUtc(data.date, data.time, Number(data.serviceDuration) || 45);
+    if (!dtStart || !dtEnd) return;
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+    const summary = `${data.serviceName || 'Cita'} · The Beta Flow`;
+    const descParts = [
+      data.code ? `Código: ${data.code}` : '',
+      data.barberName ? `Barbero: ${data.barberName}` : '',
+      data.price !== undefined && data.price !== null ? `Total: S/ ${data.price}` : '',
+      `Reserva: ${PUBLIC_SITE_URL}/`
+    ].filter(Boolean);
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//The Beta Flow//Agenda//ES',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'BEGIN:VEVENT',
+      `UID:${escapeIcsText(data.code || `tbf-${dtStart}`)}@thebetaflow`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART:${dtStart}`,
+      `DTEND:${dtEnd}`,
+      `SUMMARY:${escapeIcsText(summary)}`,
+      `DESCRIPTION:${escapeIcsText(descParts.join('\n'))}`,
+      `LOCATION:${escapeIcsText(`The Beta Flow · ${LOCATION_LABEL}`)}`,
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ];
+    const blob = new window.Blob([lines.join('\r\n') + '\r\n'], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `cita-${String(data.code || data.date).replace(/[^A-Za-z0-9_-]/g, '')}.ics`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   function buildBookingWhatsAppUrl(data) {
     const lines = [
       'Hola, acabo de agendar mi cita en The Beta Flow.',
@@ -3653,7 +3749,7 @@
       `Día: ${formatShortDate(data.date)} · ${formatTime12(data.time)}`,
       `Total: S/ ${data.price}`
     ].filter(Boolean);
-    return `https://wa.me/51902165829?text=${encodeURIComponent(lines.join('\n'))}`;
+    return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join('\n'))}`;
   }
 
   function fillSuccess() {
@@ -3879,6 +3975,12 @@
       }
     });
 
+    if (els.btnAddCalendar) {
+      els.btnAddCalendar.addEventListener('click', () => {
+        if (!booking.confirmed) return;
+        downloadBookingIcs(booking.confirmed);
+      });
+    }
     els.btnMyBookings.addEventListener('click', () => {
       closeBooking();
       openClientPortal();

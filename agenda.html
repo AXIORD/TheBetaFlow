@@ -156,20 +156,24 @@
         <section class="tab-panel module" id="bookingsTab" aria-label="Citas">
           <div class="stats" id="stats" aria-label="Resumen de citas">
             <div class="stat">
-              <span class="stat__label">Citas activas</span>
+              <span class="stat__label">Por atender</span>
               <strong class="stat__value" id="statActive">0</strong>
+              <span class="stat__sub" id="statActiveSub">Hoy 0 · Próx. 0</span>
             </div>
             <div class="stat">
-              <span class="stat__label">Hoy</span>
-              <strong class="stat__value" id="statToday">0</strong>
+              <span class="stat__label">Atendidas</span>
+              <strong class="stat__value" id="statAttended">0</strong>
+              <span class="stat__sub" id="statAttendedSub">Hoy 0</span>
             </div>
             <div class="stat">
-              <span class="stat__label">Próximas</span>
-              <strong class="stat__value" id="statUpcoming">0</strong>
+              <span class="stat__label">Cobrado hoy</span>
+              <strong class="stat__value" id="statRevenueToday">S/ 0</strong>
+              <span class="stat__sub" id="statRevenueTodaySub">Pend. S/ 0</span>
             </div>
             <div class="stat">
-              <span class="stat__label">Ingresos estimados</span>
+              <span class="stat__label">Ingresos cobrados</span>
               <strong class="stat__value" id="statRevenue">S/ 0</strong>
+              <span class="stat__sub" id="statRevenueSub">Por cobrar S/ 0</span>
             </div>
           </div>
 
@@ -209,9 +213,12 @@
           </div>
 
           <div class="schedule-overview barber-only" id="barberScheduleOverview">
-            <div class="module-bar">
+            <div class="module-bar schedule-overview__bar">
               <span class="module-count" id="overviewCount">Horario semanal</span>
-              <button type="button" class="agenda-btn agenda-btn--light" id="btnEditBarberSchedule">Editar mi horario</button>
+              <div class="schedule-overview__actions">
+                <button type="button" class="agenda-btn agenda-btn--outline" id="btnCopyBarberLink">Copiar mi link</button>
+                <button type="button" class="agenda-btn agenda-btn--light" id="btnEditBarberSchedule">Editar mi horario</button>
+              </div>
             </div>
             <div class="schedule-overview__grid" id="barberScheduleOverviewList"></div>
             <p class="role-note">Para ausentarte, usa <strong>Ocupado</strong>.</p>
@@ -482,6 +489,7 @@
   <div class="toast" id="toast" role="status" hidden></div>
 
   <script src="assets/js/vendor/jsQR.js" defer></script>
+  <script src="assets/js/site-config.js" defer></script>
   <script src="assets/js/supabase-config.js" defer></script>
   <script src="assets/js/agenda.js" defer></script>
 </body>

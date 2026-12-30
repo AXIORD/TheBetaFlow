@@ -7007,9 +7007,23 @@ html.has-gsap .vcard.is-flipped {
   color: #0b0b0b;
 }
 
-.client-pill--qr .icon {
+.client-pill--qr .icon,
+.client-pill--calendar .icon {
   width: 13px;
   height: 13px;
+}
+
+.client-pill--calendar {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.client-pill--calendar:hover,
+.client-pill--calendar:focus-visible {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.42);
+  color: #fff;
 }
 
 .client-active-note {
@@ -9035,6 +9049,13 @@ dialog.booking.is-success .booking__who {
 .success__actions .btn--ghost:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.1);
   border-color: rgba(255, 255, 255, 0.24);
+}
+
+.success__actions .btn--ghost .icon {
+  width: 18px;
+  height: 18px;
+  color: currentColor;
+  flex-shrink: 0;
 }
 
 .success__hint {

@@ -1278,14 +1278,12 @@ begin
     raise exception 'SOLO_BARBERO';
   end if;
 
-  -- Soporta token QR (TBFQ-XXXXXXXXXXXX), código de cita (BF-XXXXXX) o QR de tarjeta TBF-QR:<dni>.
+  -- Soporta token QR (TBFQ-XXXXXXXXXXXX) o código de cita (BF-XXXXXX).
   if v_raw ~ '^TBFQ-[A-Z0-9]{12}$' then
     select ct.dni into v_dni from public.card_tokens ct where ct.token = v_raw limit 1;
     if v_dni is null then
       raise exception 'QR_NO_VALIDO';
     end if;
-  elsif v_raw ~ '^TBF-QR:[0-9]{8}$' then
-    v_dni := substr(v_raw, 8, 8);
   elsif v_raw ~ '^BF-[A-Z0-9]{6}$' then
     select * into v_booking
     from public.bookings b
@@ -1337,6 +1335,8 @@ begin
     'barber_id', v_booking.barber_id,
     'service_name', v_booking.service_name,
     'price', v_booking.price,
+    'is_reward', v_booking.is_reward,
+    'is_referral_reward', v_booking.is_referral_reward,
     'customer_dni', v_booking.customer_dni,
     'customer_name', coalesce(v_booking.customer_name, ''),
     'status', 'attended',
@@ -1389,39 +1389,6 @@ end;
 $$;
 revoke all on function public.get_loyalty_overview() from public, anon, authenticated;
 grant execute on function public.get_loyalty_overview() to authenticated;
-
-create or replace function public.redeem_loyalty_reward(p_booking_id uuid)
-returns jsonb
-language plpgsql
-volatile
-security definer
-set search_path = public
-as $$
-declare
-  v_booking public.bookings%rowtype;
-  v_attended integer;
-  v_redeemed integer;
-  v_summary jsonb;
-begin
-  if auth.uid() is null then raise exception 'SIN_SESION'; end if;
-  if not public.is_admin() then raise exception 'SIN_PERMISO'; end if;
-  select * into v_booking from public.bookings b where b.id = p_booking_id for update;
-  if not found then raise exception 'CITA_NO_ENCONTRADA'; end if;
-  if v_booking.status <> 'confirmed' then raise exception 'CITA_NO_ACTIVA'; end if;
-  if v_booking.is_reward then raise exception 'RECOMPENSA_YA_APLICADA'; end if;
-  perform pg_advisory_xact_lock(hashtextextended('loyalty:' || v_booking.customer_dni, 0));
-  select count(*) into v_attended from public.bookings where customer_dni = v_booking.customer_dni and status = 'attended';
-  select count(*) into v_redeemed from public.loyalty_redemptions where customer_dni = v_booking.customer_dni;
-  if (v_attended / 9) <= v_redeemed then raise exception 'SIN_RECOMPENSA'; end if;
-  update public.bookings set price = 0, is_reward = true, updated_at = now() where id = v_booking.id;
-  insert into public.loyalty_redemptions (customer_dni, booking_id, booking_code) values (v_booking.customer_dni, v_booking.id, v_booking.code);
-  select public.get_loyalty_summary(v_booking.customer_dni) into v_summary;
-  return jsonb_build_object('booking_id', v_booking.id, 'code', v_booking.code, 'status', v_booking.status, 'price', 0, 'is_reward', true, 'loyalty', v_summary);
-end;
-$$;
-revoke all on function public.redeem_loyalty_reward(uuid) from public, anon, authenticated;
-grant execute on function public.redeem_loyalty_reward(uuid) to authenticated;
-
 
 -- ---------- Contacto único por DNI (DNI ↔ teléfono) ----------
 create table if not exists public.client_contacts (

@@ -4,11 +4,14 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
   const cfg = window.BETA_SUPABASE || {};
+  const siteCfg = window.BETA_FLOW_SITE || {};
+  const SITE_URL = String(siteCfg.siteUrl || 'https://the-beta-flow.vercel.app').replace(/\/+$/, '');
   const SUPABASE_URL = String(cfg.url || '').replace(/\/+$/, '');
   const SUPABASE_KEY = String(cfg.publishableKey || '');
   const SESSION_KEY = 'thebetaflow.agenda.session';
   const REMEMBER_KEY = 'thebetaflow.agenda.remembered';
   const TIME_ZONE = 'America/Lima';
+  const LIVE_REFRESH_MS = 12000;
 
   const BARBER_NAMES = {
     mateo: 'Mateo Ríos',
@@ -92,9 +95,13 @@
     qrManualBtn: $('#qrManualBtn'),
     qrScanAgain: $('#qrScanAgain'),
     statActive: $('#statActive'),
-    statToday: $('#statToday'),
-    statUpcoming: $('#statUpcoming'),
+    statActiveSub: $('#statActiveSub'),
+    statAttended: $('#statAttended'),
+    statAttendedSub: $('#statAttendedSub'),
+    statRevenueToday: $('#statRevenueToday'),
+    statRevenueTodaySub: $('#statRevenueTodaySub'),
     statRevenue: $('#statRevenue'),
+    statRevenueSub: $('#statRevenueSub'),
     filters: $$('.filter'),
     searchInput: $('#searchInput'),
     loadingState: $('#loadingState'),
@@ -144,6 +151,7 @@
     barberCancel: $('#barberCancel'),
     barbersList: $('#barbersList'),
     barberScheduleOverviewList: $('#barberScheduleOverviewList'),
+    btnCopyBarberLink: $('#btnCopyBarberLink'),
     btnEditBarberSchedule: $('#btnEditBarberSchedule'),
     btnNewService: $('#btnNewService'),
     serviceBarberSelect: $('#serviceBarberSelect'),
@@ -290,15 +298,13 @@
         body: { p_token: token }
       });
 
-      // Fallback si la BD aún no tiene scan_card_mark_attended: busca cita local por código BF- o QR de tarjeta.
+      // Fallback si la BD aún no tiene scan_card_mark_attended: busca cita local por código BF-.
       if (!response.ok && (response.status === 404 || /PGRST202|Could not find the function/i.test(String((response.data && response.data.message) || '')))) {
-        const dniMatch = token.match(/^TBF-QR:([0-9]{8})$/);
         const codeMatch = token.match(/^(BF-[A-Z0-9]{6})$/);
         const target = state.bookings.find((b) => {
           if (b.status !== 'confirmed') return false;
           if (state.role === 'barber' && b.barber_id !== state.barberId) return false;
           if (codeMatch) return b.code === codeMatch[1];
-          if (dniMatch) return b.customer_dni === dniMatch[1];
           return false;
         });
         if (!target) {
@@ -337,6 +343,8 @@
       if (localBooking) {
         localBooking.status = 'attended';
         localBooking.attended_at = data.attended_at || new Date().toISOString();
+      } else {
+        await fetchBookings().catch(() => {});
       }
       await fetchLoyalty();
       render();
@@ -1018,11 +1026,123 @@
   function renderStats() {
     const today = limaDateKey();
     const active = state.bookings.filter((b) => b.status === 'confirmed' && b.booking_date >= today);
+    const activeToday = active.filter((b) => b.booking_date === today);
+    const activeUpcoming = active.filter((b) => b.booking_date > today);
+
+    const attended = state.bookings.filter((b) => b.status === 'attended');
+    const attendedToday = attended.filter((b) => {
+      if (b.attended_at) {
+        const dt = new Date(b.attended_at);
+        if (!Number.isNaN(dt.getTime())) return limaDateKey(dt) === today;
+      }
+      return b.booking_date === today;
+    });
+
+    const pendingTotal = active.reduce((sum, b) => sum + (Number(b.price) || 0), 0);
+    const pendingToday = activeToday.reduce((sum, b) => sum + (Number(b.price) || 0), 0);
+    const earnedTotal = attended.reduce((sum, b) => sum + (Number(b.price) || 0), 0);
+    const earnedToday = attendedToday.reduce((sum, b) => sum + (Number(b.price) || 0), 0);
+
     els.statActive.textContent = String(active.length);
-    els.statToday.textContent = String(active.filter((b) => b.booking_date === today).length);
-    els.statUpcoming.textContent = String(active.filter((b) => b.booking_date > today).length);
-    const revenue = active.reduce((sum, b) => sum + (Number(b.price) || 0), 0);
-    els.statRevenue.textContent = money(revenue);
+    if (els.statActiveSub) els.statActiveSub.textContent = `Hoy ${activeToday.length} · Próx. ${activeUpcoming.length}`;
+    if (els.statAttended) els.statAttended.textContent = String(attended.length);
+    if (els.statAttendedSub) els.statAttendedSub.textContent = `Hoy ${attendedToday.length}`;
+    if (els.statRevenueToday) els.statRevenueToday.textContent = money(earnedToday);
+    if (els.statRevenueTodaySub) {
+      els.statRevenueTodaySub.textContent = pendingToday > 0 ? `Pend. ${money(pendingToday)}` : 'Sin pend. hoy';
+    }
+    els.statRevenue.textContent = money(earnedTotal);
+    if (els.statRevenueSub) els.statRevenueSub.textContent = `Por cobrar ${money(pendingTotal)}`;
+  }
+
+  function buildBookingWhatsAppUrl(booking) {
+    const digits = String(booking.customer_phone || '').replace(/\D/g, '');
+    if (!/^9\d{8}$/.test(digits)) return '';
+    const who = booking.customer_name ? ` ${booking.customer_name.split(/\s+/)[0]}` : '';
+    const lines = [
+      `Hola${who}, te recordamos tu cita en The Beta Flow.`,
+      `Servicio: ${booking.service_name} · ${barberName(booking.barber_id)}`,
+      `Fecha: ${groupHeading(booking.booking_date)} · ${time24(booking.start_time)}`,
+      `Código: ${booking.code}`,
+      '¡Te esperamos!'
+    ];
+    return `https://wa.me/51${digits}?text=${encodeURIComponent(lines.join('\n'))}`;
+  }
+
+  function buildBarberBookingUrl(barberId) {
+    const id = String(barberId || '').trim();
+    return id ? `${SITE_URL}/?barber=${encodeURIComponent(id)}` : `${SITE_URL}/`;
+  }
+
+  async function copyAgendaText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (error) { /* fallback */ }
+    try {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.top = '-9999px';
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(area);
+      return ok;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  let liveRefreshTimer = null;
+  let liveRefreshBusy = false;
+
+  function canRunLiveRefresh() {
+    if (!state.session || document.visibilityState !== 'visible') return false;
+    if (state.busyId || state.editPhoneBookingId || state.confirmAttendId || state.confirmRewardId || state.confirmReferralRewardId) return false;
+    if (els.qrScannerDialog && els.qrScannerDialog.open) return false;
+    if (document.querySelector('.form-view:not([hidden])')) return false;
+    return true;
+  }
+
+  async function runAgendaLiveRefresh() {
+    if (liveRefreshBusy || !canRunLiveRefresh()) return;
+    liveRefreshBusy = true;
+    const prevConfirmed = new Set(state.bookings.filter((b) => b.status === 'confirmed').map((b) => b.id));
+    try {
+      await fetchBookings();
+      await fetchLoyalty();
+      if (!state.session) return;
+      const newCount = state.bookings.filter((b) => b.status === 'confirmed' && !prevConfirmed.has(b.id)).length;
+      render();
+      if (newCount > 0) {
+        showToast(newCount === 1 ? 'Nueva cita recibida.' : `${newCount} nuevas citas recibidas.`);
+      }
+    } catch (error) {
+      if (error && error.unauthorized) {
+        stopAgendaLiveRefresh();
+        logout();
+        showLoginError('Tu sesión expiró. Ingresa nuevamente.');
+      }
+    } finally {
+      liveRefreshBusy = false;
+    }
+  }
+
+  function startAgendaLiveRefresh() {
+    stopAgendaLiveRefresh();
+    if (!state.session) return;
+    liveRefreshTimer = window.setInterval(runAgendaLiveRefresh, LIVE_REFRESH_MS);
+  }
+
+  function stopAgendaLiveRefresh() {
+    if (liveRefreshTimer) {
+      window.clearInterval(liveRefreshTimer);
+      liveRefreshTimer = null;
+    }
   }
 
   function renderCard(booking) {
@@ -1052,6 +1172,10 @@
     if (booking.status === 'confirmed' && !confirmingAny) {
       if (canAttend) {
         sideActions += `<button type="button" class="agenda-btn agenda-btn--light booking-card__action" data-action="attend-ask" data-id="${id}" ${busy ? 'disabled' : ''}>Marcar atendida</button>`;
+      }
+      const waUrl = buildBookingWhatsAppUrl(booking);
+      if (waUrl) {
+        sideActions += `<a class="agenda-btn agenda-btn--outline booking-card__action booking-card__wa" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Escribir por WhatsApp a ${escapeHtml(booking.customer_name || 'cliente')}">WhatsApp</a>`;
       }
       if (hasReward) {
         sideActions += `<button type="button" class="agenda-btn agenda-btn--outline booking-card__action" data-action="reward-ask" data-id="${id}" ${busy ? 'disabled' : ''}>Corte gratis</button>`;
@@ -1510,7 +1634,7 @@
   async function syncBarberAccount(barberId, dni, password) {
     const host = window.location.hostname;
     const base = (window.location.protocol === 'file:' || host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0')
-      ? 'https://the-beta-flow.vercel.app'
+      ? SITE_URL
       : '';
     async function call() {
       return fetch(`${base}/api/barber-account`, {
@@ -2221,9 +2345,11 @@
     els.appView.hidden = false;
     els.btnLogout.hidden = false;
     document.documentElement.classList.remove('has-session');
+    startAgendaLiveRefresh();
   }
 
   function logout() {
+    stopAgendaLiveRefresh();
     closeQrScanner();
     clearSession();
     document.documentElement.classList.remove('has-session');
@@ -2497,6 +2623,13 @@
 
     /* Barberos */
     els.btnNewBarber.addEventListener('click', () => openBarberForm());
+    if (els.btnCopyBarberLink) {
+      els.btnCopyBarberLink.addEventListener('click', async () => {
+        const url = buildBarberBookingUrl(state.barberId);
+        const ok = await copyAgendaText(url);
+        showToast(ok ? 'Link personal copiado.' : url);
+      });
+    }
     if (els.btnEditBarberSchedule) els.btnEditBarberSchedule.addEventListener('click', () => openBarberForm(state.barberId));
     els.barberBack.addEventListener('click', closeBarberForm);
     els.barberCancel.addEventListener('click', closeBarberForm);
@@ -2607,6 +2740,11 @@
       if (openScreen) {
         const back = openScreen.querySelector('.form-back');
         if (back) back.click();
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && state.session) {
+        runAgendaLiveRefresh();
       }
     });
   }
