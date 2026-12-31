@@ -15,8 +15,17 @@ test('vercel.json includes HSTS and strict script-src CSP', () => {
   assert.ok(map['Strict-Transport-Security'], 'Missing HSTS header');
   assert.ok(map['Content-Security-Policy'], 'Missing CSP header');
   assert.match(map['Content-Security-Policy'], /script-src 'self'(?!\s*'unsafe-inline')/);
-  assert.equal(map['X-Frame-Options'], 'DENY');
+  assert.equal(map['X-Frame-Options'], undefined, 'Global headers must not set X-Frame-Options so Axiord can embed the public site');
+  assert.match(
+    map['Content-Security-Policy'],
+    /frame-ancestors 'self' https:\/\/axiord\.website https:\/\/www\.axiord\.website http:\/\/localhost:4321/
+  );
   assert.equal(map['X-Content-Type-Options'], 'nosniff');
+
+  const agendaHeaders = config.headers.find((h) => h.source === '/agenda.html').headers;
+  const agendaMap = Object.fromEntries(agendaHeaders.map((h) => [h.key, h.value]));
+  assert.equal(agendaMap['X-Frame-Options'], 'DENY');
+  assert.match(agendaMap['Content-Security-Policy'], /frame-ancestors 'none'/);
 });
 
 test('HTML pages have no inline scripts and all local assets exist', () => {
